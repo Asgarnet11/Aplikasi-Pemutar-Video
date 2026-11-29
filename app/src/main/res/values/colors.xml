@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Backgrounds & Surfaces -->
+    <color name="bg_dark">#0B0E14</color>
+    <color name="surface_card">#151922</color>
+    <color name="surface_dock">#181D28</color>
+    <color name="surface_dock_btn">#222736</color>
+    <color name="surface_border">#252C3D</color>
+    <color name="surface_border_subtle">#1A202E</color>
+
+    <!-- Brand Accents -->
+    <color name="accent_primary">#6366F1</color>
+    <color name="accent_primary_dark">#4F46E5</color>
+    <color name="accent_primary_glow">#336366F1</color>
+    <color name="accent_cyan">#06B6D4</color>
+    <color name="accent_emerald">#10B981</color>
+    <color name="accent_amber">#F59E0B</color>
+    <color name="accent_rose">#F43F5E</color>
+
+    <!-- Typography -->
+    <color name="text_high">#F8FAFC</color>
+    <color name="text_med">#94A3B8</color>
+    <color name="text_muted">#64748B</color>
+    <color name="text_faint">#475569</color>
+
+    <!-- Status Badges -->
+    <color name="badge_playing_bg">#1A10B981</color>
+    <color name="badge_paused_bg">#1AF59E0B</color>
+    <color name="badge_stopped_bg">#1A64748B</color>
+</resources>

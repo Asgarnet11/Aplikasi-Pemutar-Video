@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pemutar Video</string>
+    <string name="header_title">Aplikasi Pemutar Video</string>
+    <string name="title_prefix">Judul: </string>
+    <string name="btn_prev">Prev</string>
+    <string name="btn_play">Play</string>
+    <string name="btn_pause">Pause</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_next">Next</string>
+    <string name="status_stopped">Status: Berhenti (STOPPED)</string>
+    <string name="status_playing">Status: Memutar (PLAYING)</string>
+    <string name="status_paused">Status: Jeda (PAUSED)</string>
+    <string name="kelompok_info">TUGAS UTS - PEMUTAR VIDEO\nKelompok X\n1. Anggota 1 (NIM: 12345001)\n2. Anggota 2 (NIM: 12345002)\n3. Anggota 3 (NIM: 12345003)</string>
+    <string name="error_load_video">Video tidak dapat diputar</string>
+</resources>
+
