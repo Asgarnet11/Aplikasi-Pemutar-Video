@@ -9,17 +9,15 @@ echo "=== Menjalankan Emulator Android Ringan ==="
 # Cek apakah emulator sudah berjalan
 if ! $ADB get-state > /dev/null 2>&1; then
     echo "Memulai emulator Medium_Phone_API_37.0 (mode ringan: 720p, GPU host, no-frame)..."
-    # Jalankan emulator di background
-    nohup "$EMULATOR" -avd Medium_Phone_API_37.0 \
+    setsid -f "$EMULATOR" -avd Medium_Phone_API_37.0 \
         -gpu host \
         -accel on \
         -no-boot-anim \
-        > /tmp/android-emulator.log 2>&1 &
-    
+        > /tmp/android-emulator.log 2>&1
+
     echo "Menunggu emulator booting..."
     $ADB wait-for-device
-    
-    # Tunggu sampai boot selesai
+
     boot_completed=""
     while [ "$boot_completed" != "1" ]; do
         sleep 2
@@ -32,15 +30,15 @@ else
     echo "Emulator sudah berjalan dan terdeteksi oleh ADB."
 fi
 
-# Pasang dan jalankan aplikasi
-APK_PATH="$(dirname "$0")/output/pemutar-video.apk"
+# Pasang dan jalankan aplikasi an
+APK_PATH="$(dirname "$0")/output/an-music.apk"
 if [ -f "$APK_PATH" ]; then
     echo "Memasang aplikasi: $APK_PATH..."
     $ADB install -r "$APK_PATH"
-    
-    echo "Membuka Aplikasi Pemutar Video di emulator..."
-    $ADB shell am start -n com.kelompok.pemutarvideo/.MainActivity
-    echo "=== Aplikasi Berhasil Dijalankan di Emulator! ==="
+
+    echo "Membuka aplikasi an di emulator..."
+    $ADB shell am start -n com.an.music/.ui.HomeActivity
+    echo "=== Aplikasi an Berhasil Dijalankan di Emulator! ==="
 else
     echo "File APK belum ditemukan di $APK_PATH. Jalankan ./build_apk.sh terlebih dahulu."
 fi

@@ -8,11 +8,12 @@ ANDROID_SDK="${ANDROID_HOME:-/home/serv/Android/Sdk}"
 BUILD_TOOLS="$ANDROID_SDK/build-tools/36.0.0"
 PLATFORM="$ANDROID_SDK/platforms/android-37.0"
 
-echo "=== Membangun APK Pemutar Video ==="
+echo "=== Membangun APK an (Music & Video Player) ==="
 echo "SDK: $ANDROID_SDK"
 echo "Build Tools: $BUILD_TOOLS"
 
-# Buat direktori build
+# Bersihkan artifact kompilasi lama agar tidak ada class sisa
+rm -rf build/gen build/obj build/dex build/compiled_res.zip build/base.apk build/aligned.apk
 mkdir -p build/gen build/obj build/dex output
 
 # 1. Kompilasi Resource
@@ -29,40 +30,46 @@ echo "[2/6] Melakukan link resource..."
   build/compiled_res.zip \
   --auto-add-overlay
 
-# 3. Kompilasi Java
+# 3. Kompilasi Java secara rekursif
 echo "[3/6] Mengompilasi kode Java..."
-javac --release 8 \
+find app/src/main/java -name "*.java" | sort > build/sources.txt
+javac -encoding UTF-8 --release 8 -Xlint:-options \
   -cp "$PLATFORM/android.jar" \
   -d build/obj \
-  build/gen/com/kelompok/pemutarvideo/R.java \
-  app/src/main/java/com/kelompok/pemutarvideo/MainActivity.java
+  @build/sources.txt \
+  build/gen/com/an/music/R.java
 
-# 4. Dexing dengan D8
+# 4. Dexing dengan D8 (semua class & inner class)
 echo "[4/6] Mengonversi ke DEX dengan d8..."
+CLASS_FILES=()
+while IFS= read -r -d '' f; do
+  CLASS_FILES+=("$f")
+done < <(find build/obj -name "*.class" -print0)
+
 "$BUILD_TOOLS/d8" \
   --lib "$PLATFORM/android.jar" \
+  --min-api 21 \
   --output build/dex \
-  build/obj/com/kelompok/pemutarvideo/*.class
+  "${CLASS_FILES[@]}"
 
 # 5. Gabungkan classes.dex ke APK
 echo "[5/6] Menggabungkan classes.dex..."
-cd build
-zip -uj base.apk dex/classes.dex > /dev/null
-cd "$PROJECT_DIR"
+(cd build && zip -uj base.apk dex/classes.dex > /dev/null)
 
 # 6. Zipalign & Sign
 echo "[6/6] Zipalign dan Sign APK..."
-"$BUILD_TOOLS/zipalign" -v -p -f 4 build/base.apk build/aligned.apk > /dev/null
+"$BUILD_TOOLS/zipalign" -p -f 4 build/base.apk build/aligned.apk
 
 if [ ! -f "build/debug.keystore" ]; then
-    keytool -genkeypair -v -keystore build/debug.keystore -storepass android \
+    keytool -genkeypair -keystore build/debug.keystore -storepass android \
       -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
       -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
 fi
 
-"$BUILD_TOOLS/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --out output/pemutar-video.apk build/aligned.apk
+"$BUILD_TOOLS/apksigner" sign --ks build/debug.keystore --ks-pass pass:android \
+  --out output/an-music.apk build/aligned.apk
+"$BUILD_TOOLS/apksigner" verify output/an-music.apk
 
 echo "=== BUILD BERHASIL! ==="
-echo "File APK siap digunakan di: output/pemutar-video.apk"
-ls -lh output/pemutar-video.apk
-
+echo "File APK siap digunakan di: output/an-music.apk"
+ls -lh output/an-music.apk

@@ -1,17 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Pemutar Video</string>
-    <string name="header_title">Aplikasi Pemutar Video</string>
-    <string name="title_prefix">Judul: </string>
-    <string name="btn_prev">Prev</string>
-    <string name="btn_play">Play</string>
-    <string name="btn_pause">Pause</string>
-    <string name="btn_stop">Stop</string>
-    <string name="btn_next">Next</string>
-    <string name="status_stopped">Status: Berhenti (STOPPED)</string>
-    <string name="status_playing">Status: Memutar (PLAYING)</string>
-    <string name="status_paused">Status: Jeda (PAUSED)</string>
-    <string name="kelompok_info">TUGAS UTS - PEMUTAR VIDEO\nKelompok X\n1. Anggota 1 (NIM: 12345001)\n2. Anggota 2 (NIM: 12345002)\n3. Anggota 3 (NIM: 12345003)</string>
-    <string name="error_load_video">Video tidak dapat diputar</string>
-</resources>
+    <string name="app_name">an</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Library</string>
 
+    <string name="home_recent">Baru diputar</string>
+    <string name="home_videos">Koleksi Video Musik</string>
+    <string name="home_streams">Stream Pilihan</string>
+
+    <string name="search_title">Cari</string>
+    <string name="search_hint">Apa yang ingin kamu putar?</string>
+    <string name="search_browse">Jelajahi semua</string>
+
+    <string name="library_title">Koleksi Kamu</string>
+    <string name="library_scan">Scan HP</string>
+    <string name="library_add_url">Tambah dari URL</string>
+    <string name="library_add_url_sub">Tempel link MP3 / MP4 langsung</string>
+
+    <string name="np_audio">Audio</string>
+    <string name="np_video">Video</string>
+    <string name="np_audio_only">Audio saja</string>
+    <string name="np_video_available">●  Tersedia Video</string>
+    <string name="np_fullscreen">Layar Penuh</string>
+    <string name="np_queue">Antrean</string>
+    <string name="np_playlist">Playlist</string>
+
+    <string name="queue_title">Antrean Putar</string>
+    <string name="queue_now_playing">SEDANG DIPUTAR</string>
+    <string name="queue_next">BERIKUTNYA DI ANTREAN</string>
+    <string name="queue_reset">Reset ke Awal</string>
+    <string name="queue_stop">■  Hentikan &amp; Kembali ke 00:00 (Stop)</string>
+
+    <string name="error_stream">Stream tidak dapat dimuat — periksa koneksi atau URL</string>
+    <string name="error_empty_title">Judul dan URL Audio wajib diisi</string>
+    <string name="error_invalid_url">URL harus diawali http:// atau https://</string>
+</resources>

@@ -1,0 +1,357 @@
+package com.an.music.ui;
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.an.music.R;
+import com.an.music.data.ArtworkLoader;
+import com.an.music.data.MusicDbHelper;
+import com.an.music.model.PlaybackState;
+import com.an.music.model.Playlist;
+import com.an.music.model.Track;
+import com.an.music.util.TimeUtils;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+
+public class HomeActivity extends BaseNavActivity {
+    private LinearLayout quickPickContainer;
+    private LinearLayout recentShelf;
+    private LinearLayout videoShelf;
+    private LinearLayout streamList;
+    private TextView greetingView;
+    private MusicDbHelper db;
+    private long activeTrackId = -1;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_home);
+
+        db = MusicDbHelper.getInstance(this);
+        View topContent = findViewById(R.id.homeTopContent);
+        View nav = findViewById(R.id.bottomNavContainer);
+        setupChrome(TAB_HOME, topContent, nav);
+
+        // Subtle Spotify top wash gradient
+        View scroll = findViewById(R.id.homeScroll);
+        GradientDrawable wash = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF1C2B21, 0xFF121212, 0xFF121212});
+        scroll.setBackground(wash);
+
+        greetingView = findViewById(R.id.homeGreeting);
+        quickPickContainer = findViewById(R.id.homeQuickPickContainer);
+        recentShelf = findViewById(R.id.homeRecentShelf);
+        videoShelf = findViewById(R.id.homeVideoShelf);
+        streamList = findViewById(R.id.homeStreamList);
+
+        ImageButton btnAddUrl = findViewById(R.id.homeBtnAddUrl);
+        btnAddUrl.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showAddUrlDialog(HomeActivity.this, new Dialogs.TrackSavedCallback() {
+                    @Override
+                    public void onSaved(Track track) {
+                        loadContent();
+                    }
+                });
+            }
+        });
+
+        updateGreeting();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateGreeting();
+        loadContent();
+    }
+
+    @Override
+    public void onPlaybackStateChanged(PlaybackState state) {
+        super.onPlaybackStateChanged(state);
+        long newId = (state != null && state.currentTrack != null) ? state.currentTrack.id : -1;
+        if (newId != activeTrackId) {
+            activeTrackId = newId;
+            loadStreamSection();
+        }
+    }
+
+    private void updateGreeting() {
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (hour < 11) greetingView.setText("Selamat pagi");
+        else if (hour < 15) greetingView.setText("Selamat siang");
+        else if (hour < 18) greetingView.setText("Selamat sore");
+        else greetingView.setText("Selamat malam");
+    }
+
+    private void loadContent() {
+        buildQuickPicks();
+        buildRecentShelf();
+        buildVideoShelf();
+        loadStreamSection();
+    }
+
+    private void buildQuickPicks() {
+        quickPickContainer.removeAllViews();
+        List<Playlist> playlists = db.getAllPlaylists();
+        int count = Math.min(6, playlists.size());
+        for (int i = 0; i < count; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = dp(8);
+            row.setLayoutParams(rlp);
+
+            row.addView(makeQuickPickCard(playlists.get(i), true));
+            if (i + 1 < count) {
+                row.addView(makeQuickPickCard(playlists.get(i + 1), false));
+            } else {
+                View spacer = new View(this);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, 1, 1f);
+                slp.leftMargin = dp(4);
+                row.addView(spacer, slp);
+            }
+            quickPickContainer.addView(row);
+        }
+    }
+
+    private View makeQuickPickCard(final Playlist p, boolean isLeft) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setClipToOutline(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1f);
+        if (isLeft) lp.rightMargin = dp(4);
+        else lp.leftMargin = dp(4);
+        card.setLayoutParams(lp);
+
+        ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ArtworkLoader.loadPlaylistCover(thumb, p, 140);
+        card.addView(thumb, new LinearLayout.LayoutParams(dp(54), dp(54)));
+
+        TextView title = new TextView(this);
+        title.setText(p.name);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(12);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPadding(dp(8), 0, dp(8), 0);
+        card.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(HomeActivity.this, PlaylistDetailActivity.class);
+                i.putExtra(PlaylistDetailActivity.EXTRA_PLAYLIST_ID, p.id);
+                startActivity(i);
+            }
+        });
+        return card;
+    }
+
+    private void buildRecentShelf() {
+        recentShelf.removeAllViews();
+        final List<Track> recents = db.getRecentlyPlayed(6);
+        for (int i = 0; i < recents.size(); i++) {
+            final Track t = recents.get(i);
+            final int idx = i;
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(12);
+            card.setLayoutParams(lp);
+
+            ImageView cover = new ImageView(this);
+            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            cover.setBackgroundResource(R.drawable.bg_card);
+            cover.setClipToOutline(true);
+            ArtworkLoader.loadTrackCover(cover, t, 260);
+            card.addView(cover, new LinearLayout.LayoutParams(dp(132), dp(132)));
+
+            TextView title = new TextView(this);
+            title.setText(t.title);
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(13);
+            title.setTypeface(null, Typeface.BOLD);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = dp(6);
+            card.addView(title, tlp);
+
+            TextView sub = new TextView(this);
+            sub.setText(t.artist + (t.hasVideo() ? " · Video" : ""));
+            sub.setTextColor(Color.parseColor("#B3B3B3"));
+            sub.setTextSize(11);
+            sub.setSingleLine(true);
+            sub.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(sub);
+
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (playbackService != null) {
+                        playbackService.playQueue(recents, idx, "Baru diputar", false);
+                        openNowPlaying();
+                    }
+                }
+            });
+            recentShelf.addView(card);
+        }
+    }
+
+    private void buildVideoShelf() {
+        videoShelf.removeAllViews();
+        final List<Track> videos = db.getVideoTracks();
+        for (int i = 0; i < videos.size(); i++) {
+            final Track t = videos.get(i);
+            final int idx = i;
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(206), LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(12);
+            card.setLayoutParams(lp);
+
+            android.widget.FrameLayout stage = new android.widget.FrameLayout(this);
+            stage.setBackgroundResource(R.drawable.bg_card_elevated);
+            stage.setClipToOutline(true);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(206), dp(112));
+            stage.setLayoutParams(slp);
+
+            ImageView bg = new ImageView(this);
+            bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            ArtworkLoader.loadTrackCover(bg, t, 360);
+            stage.addView(bg, new android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+
+            TextView badge = new TextView(this);
+            badge.setText(t.isStreamSource() ? "STREAM · VIDEO" : "VIDEO · HD");
+            badge.setTextColor(Color.WHITE);
+            badge.setTextSize(9);
+            badge.setTypeface(null, Typeface.BOLD);
+            badge.setBackgroundResource(R.drawable.bg_overlay_tag);
+            badge.setPadding(dp(7), dp(3), dp(7), dp(3));
+            android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+            blp.setMargins(dp(10), dp(10), 0, 0);
+            stage.addView(badge, blp);
+
+            ImageView playDot = new ImageView(this);
+            playDot.setImageResource(R.drawable.ic_play);
+            playDot.setBackgroundResource(R.drawable.bg_circle_green);
+            playDot.setPadding(dp(8), dp(8), dp(7), dp(8));
+            android.widget.FrameLayout.LayoutParams plp = new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM | Gravity.END);
+            plp.setMargins(0, 0, dp(10), dp(10));
+            stage.addView(playDot, plp);
+
+            card.addView(stage);
+
+            TextView title = new TextView(this);
+            title.setText(t.title);
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(13);
+            title.setTypeface(null, Typeface.BOLD);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = dp(6);
+            card.addView(title, tlp);
+
+            TextView sub = new TextView(this);
+            sub.setText(t.artist + (t.durationMs > 0 ? " · " + TimeUtils.format(t.durationMs) : ""));
+            sub.setTextColor(Color.parseColor("#B3B3B3"));
+            sub.setTextSize(11);
+            sub.setSingleLine(true);
+            sub.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(sub);
+
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (playbackService != null) {
+                        playbackService.playQueue(videos, idx, "Koleksi Video Musik", true);
+                        openNowPlaying();
+                    }
+                }
+            });
+            videoShelf.addView(card);
+        }
+    }
+
+    private void loadStreamSection() {
+        streamList.removeAllViews();
+        final List<Track> streams = db.getStreamTracks();
+        LayoutInflater inf = LayoutInflater.from(this);
+        for (int i = 0; i < Math.min(4, streams.size()); i++) {
+            final Track t = streams.get(i);
+            final int idx = i;
+            View row = inf.inflate(R.layout.item_track, streamList, false);
+            row.setPadding(0, dp(6), 0, dp(6));
+            ImageView cover = row.findViewById(R.id.trackCover);
+            TextView title = row.findViewById(R.id.trackTitle);
+            TextView vBadge = row.findViewById(R.id.trackVideoBadge);
+            TextView sBadge = row.findViewById(R.id.trackStreamBadge);
+            TextView sub = row.findViewById(R.id.trackSubtitle);
+            TextView eq = row.findViewById(R.id.trackEqIndicator);
+            ImageButton menu = row.findViewById(R.id.trackMenuBtn);
+
+            boolean active = (t.id == activeTrackId);
+            ArtworkLoader.loadTrackCover(cover, t, 140);
+            title.setText(t.title);
+            title.setTextColor(active ? Color.parseColor("#1DB954") : Color.WHITE);
+            title.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+            vBadge.setVisibility(t.hasVideo() ? View.VISIBLE : View.GONE);
+            sBadge.setVisibility(View.VISIBLE);
+            eq.setVisibility(active ? View.VISIBLE : View.GONE);
+            sub.setText(t.artist + (t.durationMs > 0 ? " · " + TimeUtils.format(t.durationMs) : ""));
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (playbackService != null) {
+                        playbackService.playQueue(streams, idx, "Stream Pilihan", false);
+                        openNowPlaying();
+                    }
+                }
+            });
+            menu.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Dialogs.showTrackMenu(HomeActivity.this, t, playbackService, null, new Dialogs.SimpleCallback() {
+                        @Override
+                        public void onDone() { loadContent(); }
+                    });
+                }
+            });
+            streamList.addView(row);
+        }
+    }
+
+    private void openNowPlaying() {
+        startActivity(new Intent(this, NowPlayingActivity.class));
+        overridePendingTransition(R.anim.slide_in_up, 0);
+    }
+}

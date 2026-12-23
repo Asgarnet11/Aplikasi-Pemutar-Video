@@ -1,0 +1,422 @@
+package com.an.music.ui;
+
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.an.music.R;
+import com.an.music.data.ArtworkLoader;
+import com.an.music.data.MusicDbHelper;
+import com.an.music.model.PlaybackState;
+import com.an.music.model.Track;
+import com.an.music.playback.PlaybackService;
+import com.an.music.playback.QueueManager;
+import com.an.music.util.TimeUtils;
+
+public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder.Callback {
+    private View root;
+    private View topBar;
+    private View toggleRow;
+    private View controlsContainer;
+    private View videoWrap;
+    private FrameLayout videoFrame;
+    private SurfaceView surfaceView;
+    private ImageView coverArt;
+    private ProgressBar buffering;
+
+    private TextView contextLabel;
+    private TextView contextName;
+    private TextView tabAudio;
+    private TextView tabVideo;
+    private TextView videoBadge;
+    private TextView titleView;
+    private TextView artistView;
+    private TextView sourceBadge;
+    private TextView timePos;
+    private TextView timeDur;
+    private TextView modeHint;
+
+    private ImageButton btnLike;
+    private ImageButton btnShuffle;
+    private ImageButton btnPlayPause;
+    private ImageButton btnRepeat;
+    private ImageButton btnFullscreen;
+    private SeekBar seekBar;
+
+    private boolean isUserSeeking = false;
+    private boolean isFullscreen = false;
+    private Track activeTrack;
+    private long lastRenderedTrackId = -1;
+    private boolean currentVideoMode = false;
+    private boolean surfaceReady = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_now_playing);
+
+        root = findViewById(R.id.npRoot);
+        topBar = findViewById(R.id.npTopBar);
+        toggleRow = findViewById(R.id.npToggleRow);
+        controlsContainer = findViewById(R.id.npControlsContainer);
+        videoWrap = findViewById(R.id.npVideoWrap);
+        videoFrame = findViewById(R.id.npVideoFrame);
+        surfaceView = findViewById(R.id.npSurfaceView);
+        coverArt = findViewById(R.id.npCoverArt);
+        buffering = findViewById(R.id.npBuffering);
+
+        contextLabel = findViewById(R.id.npContextLabel);
+        contextName = findViewById(R.id.npContextName);
+        tabAudio = findViewById(R.id.npTabAudio);
+        tabVideo = findViewById(R.id.npTabVideo);
+        videoBadge = findViewById(R.id.npVideoBadge);
+        titleView = findViewById(R.id.npTitle);
+        artistView = findViewById(R.id.npArtist);
+        sourceBadge = findViewById(R.id.npSourceBadge);
+        timePos = findViewById(R.id.npTimePos);
+        timeDur = findViewById(R.id.npTimeDur);
+        modeHint = findViewById(R.id.npModeHint);
+
+        btnLike = findViewById(R.id.npBtnLike);
+        btnShuffle = findViewById(R.id.npBtnShuffle);
+        btnPlayPause = findViewById(R.id.npBtnPlayPause);
+        btnRepeat = findViewById(R.id.npBtnRepeat);
+        btnFullscreen = findViewById(R.id.npBtnFullscreen);
+        seekBar = findViewById(R.id.npSeekBar);
+
+        applyEdgeToEdgeInsets(topBar, controlsContainer);
+        surfaceView.getHolder().addCallback(this);
+
+        setupClicks();
+    }
+
+    private void setupClicks() {
+        findViewById(R.id.npBtnClose).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { closeOrExitFullscreen(); }
+        });
+
+        findViewById(R.id.npBtnMore).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showTrackMenu(NowPlayingActivity.this, activeTrack, playbackService, null, null);
+            }
+        });
+
+        tabAudio.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (playbackService != null) playbackService.setVideoMode(false);
+            }
+        });
+
+        tabVideo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (activeTrack == null || !activeTrack.hasVideo()) {
+                    Toast.makeText(NowPlayingActivity.this, "Track ini hanya tersedia dalam mode Audio", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (playbackService != null) playbackService.setVideoMode(true);
+            }
+        });
+
+        btnFullscreen.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleFullscreen();
+            }
+        });
+
+        btnPlayPause.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (playbackService != null) playbackService.togglePlayPause();
+            }
+        });
+
+        findViewById(R.id.npBtnPrev).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (playbackService != null) playbackService.previous();
+            }
+        });
+
+        findViewById(R.id.npBtnNext).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (playbackService != null) playbackService.next(false);
+            }
+        });
+
+        btnShuffle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (playbackService != null) playbackService.toggleShuffle();
+            }
+        });
+
+        btnRepeat.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (playbackService != null) playbackService.cycleRepeat();
+            }
+        });
+
+        btnLike.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (activeTrack == null) return;
+                boolean newLike = !activeTrack.isLiked;
+                activeTrack.isLiked = newLike;
+                MusicDbHelper.getInstance(NowPlayingActivity.this).setLiked(activeTrack.id, newLike);
+                if (playbackService != null) playbackService.refreshTrackLike(activeTrack.id, newLike);
+                btnLike.setImageResource(newLike ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline);
+            }
+        });
+
+        findViewById(R.id.npBtnAddPlaylist).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showPickPlaylistDialog(NowPlayingActivity.this, activeTrack);
+            }
+        });
+
+        findViewById(R.id.npBtnQueue).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showQueueSheet(NowPlayingActivity.this, playbackService);
+            }
+        });
+
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (fromUser) timePos.setText(TimeUtils.format(progress));
+            }
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) { isUserSeeking = true; }
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+                isUserSeeking = false;
+                if (playbackService != null) playbackService.seekTo(sb.getProgress());
+            }
+        });
+    }
+
+    @Override
+    protected void onServiceReady(PlaybackService service) {
+        if (surfaceReady && currentVideoMode) {
+            service.setVideoSurface(surfaceView.getHolder());
+        }
+    }
+
+    @Override
+    public void onPlaybackStateChanged(PlaybackState state) {
+        if (state == null || state.currentTrack == null) {
+            return;
+        }
+        activeTrack = state.currentTrack;
+        currentVideoMode = state.isVideoMode && activeTrack.hasVideo();
+
+        contextLabel.setText(currentVideoMode ? "MODE VIDEO · SINKRON" : "MEMUTAR DARI PLAYLIST");
+        contextName.setText(state.contextTitle);
+
+        titleView.setText(activeTrack.title);
+        artistView.setText(activeTrack.artist);
+        btnLike.setImageResource(activeTrack.isLiked ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline);
+        btnPlayPause.setImageResource(state.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
+        buffering.setVisibility(state.isBuffering ? View.VISIBLE : View.GONE);
+
+        // Source / mode badge
+        if (currentVideoMode) {
+            sourceBadge.setText("VIDEO ON");
+            sourceBadge.setTextColor(Color.parseColor("#1DB954"));
+            sourceBadge.setBackgroundResource(R.drawable.bg_badge_stream);
+        } else {
+            sourceBadge.setText(activeTrack.getSourceBadgeLabel());
+            sourceBadge.setTextColor(Color.parseColor("#E2E8F0"));
+            sourceBadge.setBackgroundResource(R.drawable.bg_badge_offline);
+        }
+
+        // Shuffle / Repeat states
+        btnShuffle.setColorFilter(state.shuffleEnabled ? Color.parseColor("#1DB954") : Color.parseColor("#B3B3B3"));
+        if (state.repeatMode == QueueManager.REPEAT_ONE) {
+            btnRepeat.setImageResource(R.drawable.ic_repeat_one);
+            btnRepeat.setColorFilter(Color.parseColor("#1DB954"));
+        } else if (state.repeatMode == QueueManager.REPEAT_ALL) {
+            btnRepeat.setImageResource(R.drawable.ic_repeat);
+            btnRepeat.setColorFilter(Color.parseColor("#1DB954"));
+        } else {
+            btnRepeat.setImageResource(R.drawable.ic_repeat);
+            btnRepeat.setColorFilter(Color.parseColor("#B3B3B3"));
+        }
+
+        // Audio / Video toggle pills
+        boolean hasVid = activeTrack.hasVideo();
+        tabVideo.setAlpha(hasVid ? 1f : 0.45f);
+        if (currentVideoMode) {
+            tabAudio.setBackground(null);
+            tabAudio.setTextColor(Color.parseColor("#D1D5DB"));
+            tabAudio.setTypeface(null, Typeface.NORMAL);
+            tabVideo.setBackgroundResource(R.drawable.bg_pill_toggle_active);
+            tabVideo.setTextColor(Color.parseColor("#121212"));
+            tabVideo.setTypeface(null, Typeface.BOLD);
+
+            coverArt.setVisibility(View.GONE);
+            videoWrap.setVisibility(View.VISIBLE);
+            videoBadge.setText(activeTrack.isStreamSource() ? "●  STREAM · VIDEO" : "●  VIDEO · HD");
+            modeHint.setText("⊡  Ketuk layar penuh di video");
+            modeHint.setTextColor(Color.parseColor("#A7F3D0"));
+            if (playbackService != null && surfaceReady) {
+                playbackService.setVideoSurface(surfaceView.getHolder());
+            }
+        } else {
+            tabAudio.setBackgroundResource(R.drawable.bg_pill_toggle_active);
+            tabAudio.setTextColor(Color.parseColor("#121212"));
+            tabAudio.setTypeface(null, Typeface.BOLD);
+            tabVideo.setBackground(null);
+            tabVideo.setTextColor(Color.parseColor("#E5E5E5"));
+            tabVideo.setTypeface(null, Typeface.NORMAL);
+
+            coverArt.setVisibility(View.VISIBLE);
+            videoWrap.setVisibility(View.GONE);
+            modeHint.setText(hasVid ? getString(R.string.np_video_available) : getString(R.string.np_audio_only));
+            modeHint.setTextColor(hasVid ? Color.parseColor("#1DB954") : Color.parseColor("#727272"));
+            if (playbackService != null) {
+                playbackService.setVideoSurface(null);
+            }
+        }
+
+        // Dynamic background gradient
+        int tint = currentVideoMode ? 0xFF163C34 : activeTrack.accentColor;
+        GradientDrawable grad = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ArtworkLoader.darken(tint, 0.92f), ArtworkLoader.darken(tint, 0.36f), 0xFF121212});
+        root.setBackground(grad);
+
+        if (activeTrack.id != lastRenderedTrackId) {
+            lastRenderedTrackId = activeTrack.id;
+            ArtworkLoader.loadTrackCover(coverArt, activeTrack, 512);
+        }
+
+        onProgressChanged(state.positionMs, state.durationMs);
+    }
+
+    @Override
+    public void onProgressChanged(int positionMs, int durationMs) {
+        if (!isUserSeeking) {
+            if (durationMs > 0) {
+                seekBar.setMax(durationMs);
+                seekBar.setProgress(Math.min(positionMs, durationMs));
+                timeDur.setText(TimeUtils.format(durationMs));
+            }
+            timePos.setText(TimeUtils.format(positionMs));
+        }
+    }
+
+    @Override
+    public void onVideoSizeChanged(int width, int height) {
+        if (width <= 0 || height <= 0 || videoFrame == null || isFullscreen) return;
+        int frameW = videoFrame.getWidth();
+        if (frameW <= 0) frameW = getResources().getDisplayMetrics().widthPixels - dp(40);
+        int targetH = Math.round((frameW * (float) height) / width);
+        targetH = Math.max(dp(160), Math.min(targetH, dp(280)));
+        ViewGroup.LayoutParams lp = videoFrame.getLayoutParams();
+        lp.height = targetH;
+        videoFrame.setLayoutParams(lp);
+    }
+
+    private void toggleFullscreen() {
+        isFullscreen = !isFullscreen;
+        if (isFullscreen) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            topBar.setVisibility(View.GONE);
+            toggleRow.setVisibility(View.GONE);
+            controlsContainer.setVisibility(View.GONE);
+            root.setPadding(0, 0, 0, 0);
+            ViewGroup.LayoutParams lp = videoFrame.getLayoutParams();
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            videoFrame.setLayoutParams(lp);
+            btnFullscreen.setImageResource(R.drawable.ic_fullscreen_exit);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            topBar.setVisibility(View.VISIBLE);
+            toggleRow.setVisibility(View.VISIBLE);
+            controlsContainer.setVisibility(View.VISIBLE);
+            root.setPadding(dp(20), 0, dp(20), 0);
+            ViewGroup.LayoutParams lp = videoFrame.getLayoutParams();
+            lp.height = dp(202);
+            videoFrame.setLayoutParams(lp);
+            btnFullscreen.setImageResource(R.drawable.ic_fullscreen);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+    }
+
+    private void closeOrExitFullscreen() {
+        if (isFullscreen) {
+            toggleFullscreen();
+        } else {
+            finish();
+            overridePendingTransition(0, R.anim.slide_out_down);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        closeOrExitFullscreen();
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        surfaceReady = true;
+        if (playbackService != null && currentVideoMode) {
+            playbackService.setVideoSurface(holder);
+        }
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        surfaceReady = true;
+        if (playbackService != null && currentVideoMode) {
+            playbackService.setVideoSurface(holder);
+        }
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder holder) {
+        surfaceReady = false;
+        if (playbackService != null) {
+            playbackService.setVideoSurface(null);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (playbackService != null) {
+            playbackService.setVideoSurface(null);
+        }
+        super.onStop();
+    }
+}

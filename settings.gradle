@@ -13,6 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Aplikasi Pemutar Video"
+rootProject.name = "an"
 include ':app'
-

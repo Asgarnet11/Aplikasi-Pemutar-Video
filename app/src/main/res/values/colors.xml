@@ -1,30 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Backgrounds & Surfaces -->
-    <color name="bg_dark">#0B0E14</color>
-    <color name="surface_card">#151922</color>
-    <color name="surface_dock">#181D28</color>
-    <color name="surface_dock_btn">#222736</color>
-    <color name="surface_border">#252C3D</color>
-    <color name="surface_border_subtle">#1A202E</color>
+    <!-- Spotify Authentic Dark Surfaces -->
+    <color name="bg_base">#121212</color>
+    <color name="bg_nav">#0B0B0B</color>
+    <color name="surface_card">#181818</color>
+    <color name="surface_card_alt">#212121</color>
+    <color name="surface_elevated">#242424</color>
+    <color name="surface_pressed">#2E2E2E</color>
+    <color name="border_subtle">#2E2E2E</color>
+    <color name="border_input">#383838</color>
 
     <!-- Brand Accents -->
-    <color name="accent_primary">#6366F1</color>
-    <color name="accent_primary_dark">#4F46E5</color>
-    <color name="accent_primary_glow">#336366F1</color>
-    <color name="accent_cyan">#06B6D4</color>
-    <color name="accent_emerald">#10B981</color>
-    <color name="accent_amber">#F59E0B</color>
-    <color name="accent_rose">#F43F5E</color>
+    <color name="accent_green">#1DB954</color>
+    <color name="accent_green_bright">#1ED760</color>
+    <color name="accent_green_tint">#241DB954</color>
 
     <!-- Typography -->
-    <color name="text_high">#F8FAFC</color>
-    <color name="text_med">#94A3B8</color>
-    <color name="text_muted">#64748B</color>
-    <color name="text_faint">#475569</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#B3B3B3</color>
+    <color name="text_muted">#727272</color>
+    <color name="text_on_accent">#000000</color>
 
-    <!-- Status Badges -->
-    <color name="badge_playing_bg">#1A10B981</color>
-    <color name="badge_paused_bg">#1AF59E0B</color>
-    <color name="badge_stopped_bg">#1A64748B</color>
+    <!-- Dynamic Album Tints -->
+    <color name="tint_plum">#3D2B56</color>
+    <color name="tint_pine">#1D3B34</color>
+    <color name="tint_amber">#4A2A1C</color>
+    <color name="tint_indigo">#28305E</color>
+    <color name="tint_crimson">#4C1D2F</color>
+
+    <!-- Semantic -->
+    <color name="error_red">#E91429</color>
+    <color name="stop_bg">#2A181A</color>
+    <color name="stop_border">#4E2429</color>
+    <color name="stop_text">#F87171</color>
+    <color name="overlay_dark">#99000000</color>
+    <color name="white_alpha_15">#26FFFFFF</color>
+    <color name="white_alpha_20">#33FFFFFF</color>
+    <color name="white_alpha_35">#59FFFFFF</color>
 </resources>

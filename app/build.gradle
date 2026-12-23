@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.kelompok.pemutarvideo'
-    compileSdk 35
+    namespace 'com.an.music'
+    compileSdk 37
 
     defaultConfig {
-        applicationId "com.kelompok.pemutarvideo"
+        applicationId "com.an.music"
         minSdk 21
         targetSdk 35
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
     }
 
     buildTypes {
@@ -27,6 +27,5 @@ android {
 }
 
 dependencies {
-    // Pure standard android without external bulky dependencies
+    // Pure standard Android SDK without external dependencies
 }
-
