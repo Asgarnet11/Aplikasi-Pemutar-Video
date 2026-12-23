@@ -364,6 +364,6 @@ public final class Dialogs {
             realIndices.add(i);
             nextTracks.add(st.queue.get(i));
         }
-        nextLabel.setText("BERIKUTNYA DI ANTREAN (" + nextTracks.size() + ")");
+        nextLabel.setText("Up Next (" + nextTracks.size() + ")");
     }
 }

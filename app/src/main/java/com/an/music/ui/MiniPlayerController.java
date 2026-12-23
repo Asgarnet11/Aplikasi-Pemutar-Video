@@ -97,12 +97,12 @@ public class MiniPlayerController {
         btnLike.setImageResource(currentTrack.isLiked ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline);
         btnPlayPause.setImageResource(state.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
 
-        // Subtle dynamic tint matching FigCraft
-        int tinted = ArtworkLoader.darken(currentTrack.accentColor, 0.42f);
-        int stroke = ArtworkLoader.darken(currentTrack.accentColor, 0.62f);
+        // Subtle warm espresso-rose tint matching reference
+        int bgColor = ArtworkLoader.blendWarm(currentTrack.accentColor, 0xFF281C22, 0.28f);
+        int stroke = ArtworkLoader.blendWarm(currentTrack.accentColor, 0xFF423039, 0.25f);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(10));
-        bg.setColor(Color.rgb(Math.max(24, Color.red(tinted)), Math.max(24, Color.green(tinted)), Math.max(28, Color.blue(tinted))));
+        bg.setCornerRadius(dp(14));
+        bg.setColor(bgColor);
         bg.setStroke(dp(1), stroke);
         card.setBackground(bg);
 

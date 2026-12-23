@@ -81,7 +81,7 @@ public class LibraryActivity extends BaseNavActivity {
         fc.setImageResource(R.drawable.ic_plus);
         fc.setBackgroundResource(R.drawable.bg_card);
         fc.setPadding(dp(16), dp(16), dp(16), dp(16));
-        fc.setColorFilter(Color.parseColor("#B3B3B3"));
+        fc.setColorFilter(Color.parseColor("#F5D2BE"));
         ((TextView) addUrlFooter.findViewById(R.id.playlistTitle)).setText(R.string.library_add_url);
         ((TextView) addUrlFooter.findViewById(R.id.playlistMeta)).setText(R.string.library_add_url_sub);
         addUrlFooter.setOnClickListener(new View.OnClickListener() {
@@ -151,7 +151,7 @@ public class LibraryActivity extends BaseNavActivity {
             chip.setText(pair[0]);
             chip.setTextSize(12);
             chip.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
-            chip.setTextColor(active ? Color.BLACK : Color.WHITE);
+            chip.setTextColor(active ? Color.parseColor("#1A1015") : Color.parseColor("#FBF3EF"));
             chip.setBackgroundResource(active ? R.drawable.bg_chip_active : R.drawable.bg_chip_inactive);
             chip.setPadding(dp(14), dp(7), dp(14), dp(7));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

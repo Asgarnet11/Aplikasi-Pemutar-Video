@@ -1,18 +1,19 @@
 package com.an.music.data;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
 import android.widget.ImageView;
 
+import com.an.music.R;
 import com.an.music.model.Playlist;
 import com.an.music.model.Track;
 
@@ -27,11 +28,52 @@ public final class ArtworkLoader {
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    private static final int[] COVERS = {
+            R.drawable.cover_sunset_city,
+            R.drawable.cover_evening_vibes,
+            R.drawable.cover_midnight_drive,
+            R.drawable.cover_better_days
+    };
+
     private ArtworkLoader() {}
+
+    public static int pickCoverRes(Track track) {
+        if (track == null) return COVERS[0];
+        String t = (track.title != null ? track.title : "").toLowerCase();
+        if (t.contains("malam") || t.contains("kota") || t.contains("after")) return R.drawable.cover_sunset_city;
+        if (t.contains("neon") || t.contains("drift") || t.contains("midnight")) return R.drawable.cover_midnight_drive;
+        if (t.contains("akustik") || t.contains("fokus") || t.contains("better")) return R.drawable.cover_better_days;
+        if (t.contains("senja") || t.contains("hujan") || t.contains("evening")) return R.drawable.cover_evening_vibes;
+        return COVERS[(int) (Math.abs(track.id) % COVERS.length)];
+    }
+
+    public static int pickPlaylistCoverRes(Playlist playlist) {
+        if (playlist == null) return R.drawable.cover_evening_vibes;
+        if (Playlist.SYS_LIKED.equals(playlist.systemKey)) return R.drawable.cover_sunset_city;
+        if (Playlist.SYS_VIDEO.equals(playlist.systemKey)) return R.drawable.cover_midnight_drive;
+        if (Playlist.SYS_STREAM.equals(playlist.systemKey)) return R.drawable.cover_evening_vibes;
+        if (Playlist.SYS_LOCAL.equals(playlist.systemKey)) return R.drawable.cover_better_days;
+        return COVERS[(int) (Math.abs(playlist.id) % COVERS.length)];
+    }
+
+    public static void loadDrawable(ImageView target, int resId, int sizePx) {
+        if (target == null) return;
+        String key = "res_" + resId + "_" + sizePx;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) {
+            target.setImageBitmap(cached);
+            return;
+        }
+        Bitmap bmp = decodeSampled(target.getContext(), resId, sizePx);
+        if (bmp != null) {
+            CACHE.put(key, bmp);
+            target.setImageBitmap(bmp);
+        }
+    }
 
     public static void loadTrackCover(final ImageView target, final Track track, final int sizePx) {
         if (target == null || track == null) return;
-        final String key = "t_" + track.id + "_" + track.accentColor + "_" + sizePx + "_" + (track.coverUrl != null ? track.coverUrl : "");
+        final String key = "t_" + track.id + "_" + sizePx + "_" + (track.coverUrl != null ? track.coverUrl : "");
         target.setTag(key);
 
         Bitmap cached = CACHE.get(key);
@@ -40,9 +82,8 @@ public final class ArtworkLoader {
             return;
         }
 
-        // Tampilkan cover prosedural instan agar tidak pernah ada kotak hitam kosong
-        Bitmap generated = generateArtwork(key + "_gen", track.accentColor, sizePx, track.hasVideo());
-        target.setImageBitmap(generated);
+        // Real sunset/cinematic bundled cover artwork immediately (no blank boxes!)
+        loadDrawable(target, pickCoverRes(track), sizePx);
 
         if (track.coverUrl != null && (track.coverUrl.startsWith("http://") || track.coverUrl.startsWith("https://"))) {
             EXECUTOR.execute(new Runnable() {
@@ -67,83 +108,31 @@ public final class ArtworkLoader {
 
     public static void loadPlaylistCover(ImageView target, Playlist playlist, int sizePx) {
         if (target == null || playlist == null) return;
-        String key = "p_" + playlist.id + "_" + playlist.accentColor + "_" + sizePx + "_" + String.valueOf(playlist.systemKey);
-        Bitmap cached = CACHE.get(key);
-        if (cached != null) {
-            target.setImageBitmap(cached);
-            return;
-        }
-        int baseColor = playlist.accentColor != 0 ? playlist.accentColor : 0xFF3D2B56;
-        Bitmap bmp = drawProceduralArtwork(baseColor, sizePx, Playlist.SYS_VIDEO.equals(playlist.systemKey),
-                Playlist.SYS_LIKED.equals(playlist.systemKey));
-        CACHE.put(key, bmp);
-        target.setImageBitmap(bmp);
+        loadDrawable(target, pickPlaylistCoverRes(playlist), sizePx);
     }
 
-    private static Bitmap generateArtwork(String cacheKey, int accentColor, int sizePx, boolean isVideoStyle) {
-        Bitmap cached = CACHE.get(cacheKey);
-        if (cached != null) return cached;
-        int sz = Math.max(64, Math.min(sizePx, 512));
-        Bitmap bmp = drawProceduralArtwork(accentColor, sz, isVideoStyle, false);
-        CACHE.put(cacheKey, bmp);
-        return bmp;
-    }
-
-    private static Bitmap drawProceduralArtwork(int accentColor, int size, boolean videoGlyph, boolean heartGlyph) {
-        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-
-        int darker = darken(accentColor, 0.36f);
-        int brighter = brighten(accentColor, 1.25f);
-        if (heartGlyph) {
-            brighter = 0xFF450AF5;
-            darker = 0xFF8FB8D9;
+    private static Bitmap decodeSampled(Context ctx, int resId, int sizePx) {
+        try {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeResource(ctx.getResources(), resId, opts);
+            int sample = 1;
+            int target = Math.max(64, sizePx);
+            while ((opts.outWidth / sample) > target * 2 && (opts.outHeight / sample) > target * 2) {
+                sample *= 2;
+            }
+            opts.inJustDecodeBounds = false;
+            opts.inSampleSize = sample;
+            Bitmap decoded = BitmapFactory.decodeResource(ctx.getResources(), resId, opts);
+            if (decoded != null) return decoded;
+        } catch (Exception ignored) {
         }
-
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setShader(new LinearGradient(0, 0, size, size, brighter, darker, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, size, size, bg);
-
-        Paint shape = new Paint(Paint.ANTI_ALIAS_FLAG);
-        shape.setColor(0x2EFFFFFF);
-        if (heartGlyph) {
-            float cx = size * 0.5f;
-            float cy = size * 0.52f;
-            float r = size * 0.14f;
-            shape.setColor(0xFFFFFFFF);
-            canvas.drawCircle(cx - r * 0.85f, cy - r * 0.55f, r, shape);
-            canvas.drawCircle(cx + r * 0.85f, cy - r * 0.55f, r, shape);
-            android.graphics.Path path = new android.graphics.Path();
-            path.moveTo(cx - r * 1.78f, cy - r * 0.15f);
-            path.lineTo(cx, cy + r * 1.85f);
-            path.lineTo(cx + r * 1.78f, cy - r * 0.15f);
-            path.close();
-            canvas.drawPath(path, shape);
-        } else if (videoGlyph) {
-            // Subtle architectural concentric ring + rounded play bar
-            canvas.drawCircle(size * 0.5f, size * 0.48f, size * 0.25f, shape);
-            Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
-            inner.setColor(0xE6FFFFFF);
-            android.graphics.Path tri = new android.graphics.Path();
-            float cx = size * 0.52f;
-            float cy = size * 0.48f;
-            float s = size * 0.11f;
-            tri.moveTo(cx - s * 0.7f, cy - s);
-            tri.lineTo(cx + s, cy);
-            tri.lineTo(cx - s * 0.7f, cy + s);
-            tri.close();
-            canvas.drawPath(tri, inner);
-        } else {
-            // Modern vinyl / geometric motif
-            canvas.drawCircle(size * 0.5f, size * 0.42f, size * 0.23f, shape);
-            Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bar.setColor(0x3DFFFFFF);
-            float bw = size * 0.24f;
-            RectF rect = new RectF(size * 0.5f - bw * 0.5f, size * 0.71f, size * 0.5f + bw * 0.5f, size * 0.71f + bw * 0.9f);
-            canvas.drawRoundRect(rect, size * 0.04f, size * 0.04f, bar);
-        }
-
-        return bmp;
+        Bitmap fallback = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(fallback);
+        Paint p = new Paint();
+        p.setShader(new LinearGradient(0, 0, 128, 128, 0xFF4C2836, 0xFF1A1015, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, 128, 128, p);
+        return fallback;
     }
 
     private static Bitmap downloadBitmap(String urlStr) {
@@ -174,10 +163,10 @@ public final class ArtworkLoader {
         return Color.rgb(r, g, b);
     }
 
-    public static int brighten(int color, float factor) {
-        int r = Math.min(255, Math.round(Color.red(color) * factor));
-        int g = Math.min(255, Math.round(Color.green(color) * factor));
-        int b = Math.min(255, Math.round(Color.blue(color) * factor));
+    public static int blendWarm(int color, int base, float ratio) {
+        int r = Math.round(Color.red(color) * ratio + Color.red(base) * (1f - ratio));
+        int g = Math.round(Color.green(color) * ratio + Color.green(base) * (1f - ratio));
+        int b = Math.round(Color.blue(color) * ratio + Color.blue(base) * (1f - ratio));
         return Color.rgb(r, g, b);
     }
 }

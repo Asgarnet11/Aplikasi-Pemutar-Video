@@ -18,12 +18,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="16dp"
+            android:paddingStart="18dp"
             android:paddingTop="14dp"
-            android:paddingEnd="16dp"
+            android:paddingEnd="18dp"
             android:paddingBottom="18dp">
 
-            <!-- Header: an. badge + greeting + quick add URL -->
+            <!-- Header: Discover + an. badge + Search/Add buttons -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -32,52 +32,168 @@
                 android:orientation="horizontal">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_an_badge"
-                    android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/homeGreeting"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="an · Selamat malam"
+                        android:textColor="@color/accent_peach"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:letterSpacing="-0.03"
-                        android:text="an"
+                        android:text="Discover"
                         android:textColor="@color/text_primary"
-                        android:textSize="16sp"
+                        android:textSize="28sp"
                         android:textStyle="bold" />
-
-                    <View
-                        android:layout_width="5dp"
-                        android:layout_height="5dp"
-                        android:layout_marginStart="2dp"
-                        android:background="@drawable/bg_circle_green" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/homeGreeting"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="10dp"
-                    android:text="Selamat malam"
-                    android:textColor="@color/text_primary"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/homeBtnAddUrl"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:background="@drawable/bg_circle_dark"
                     android:contentDescription="Tambah URL"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_plus" />
+                    android:padding="9dp"
+                    android:src="@drawable/ic_plus"
+                    android:tint="@color/accent_peach" />
             </LinearLayout>
 
-            <!-- Quick Pick 2x3 Grid -->
+            <!-- Hero Featured Card ("Evening Vibes" matching reference) -->
+            <FrameLayout
+                android:id="@+id/homeHeroCard"
+                android:layout_width="match_parent"
+                android:layout_height="168dp"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_card_elevated"
+                android:clipToOutline="true"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/homeHeroImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Featured"
+                    android:scaleType="centerCrop" />
+
+                <!-- Warm bottom scrim -->
+                <View
+                    android:id="@+id/homeHeroScrim"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            android:id="@+id/homeHeroTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Evening Vibes"
+                            android:textColor="@color/text_primary"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/homeHeroSub"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Audio &amp; video pilihan untuk malam santai"
+                            android:textColor="#E8D8DC"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/homeHeroPlayBtn"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_circle_white"
+                        android:contentDescription="Putar"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_play"
+                        android:tint="@color/text_on_accent" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- Carousel Dots -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="20dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="16dp"
+                    android:layout_height="5dp"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/bg_chip_active" />
+
+                <View
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/bg_badge_offline" />
+
+                <View
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/bg_badge_offline" />
+
+                <View
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:background="@drawable/bg_badge_offline" />
+            </LinearLayout>
+
+            <!-- For You (2x3 Quick Picks / Playlists) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="For You"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="Lihat semua"
+                    android:src="@drawable/ic_chevron_right" />
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/homeQuickPickContainer"
                 android:layout_width="match_parent"
@@ -90,7 +206,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:text="@string/home_recent"
+                android:text="Baru diputar"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -131,12 +247,12 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <!-- Stream Pilihan -->
+            <!-- Trending / Stream Pilihan -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="@string/home_streams"
+                android:text="Trending · Stream Pilihan"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />

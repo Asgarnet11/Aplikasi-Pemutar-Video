@@ -246,68 +246,68 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         // Source / mode badge
         if (currentVideoMode) {
             sourceBadge.setText("VIDEO ON");
-            sourceBadge.setTextColor(Color.parseColor("#1DB954"));
+            sourceBadge.setTextColor(Color.parseColor("#E695AC"));
             sourceBadge.setBackgroundResource(R.drawable.bg_badge_stream);
         } else {
             sourceBadge.setText(activeTrack.getSourceBadgeLabel());
-            sourceBadge.setTextColor(Color.parseColor("#E2E8F0"));
+            sourceBadge.setTextColor(Color.parseColor("#FBF3EF"));
             sourceBadge.setBackgroundResource(R.drawable.bg_badge_offline);
         }
 
         // Shuffle / Repeat states
-        btnShuffle.setColorFilter(state.shuffleEnabled ? Color.parseColor("#1DB954") : Color.parseColor("#B3B3B3"));
+        btnShuffle.setColorFilter(state.shuffleEnabled ? Color.parseColor("#F5D2BE") : Color.parseColor("#BFA8AE"));
         if (state.repeatMode == QueueManager.REPEAT_ONE) {
             btnRepeat.setImageResource(R.drawable.ic_repeat_one);
-            btnRepeat.setColorFilter(Color.parseColor("#1DB954"));
+            btnRepeat.setColorFilter(Color.parseColor("#F5D2BE"));
         } else if (state.repeatMode == QueueManager.REPEAT_ALL) {
             btnRepeat.setImageResource(R.drawable.ic_repeat);
-            btnRepeat.setColorFilter(Color.parseColor("#1DB954"));
+            btnRepeat.setColorFilter(Color.parseColor("#F5D2BE"));
         } else {
             btnRepeat.setImageResource(R.drawable.ic_repeat);
-            btnRepeat.setColorFilter(Color.parseColor("#B3B3B3"));
+            btnRepeat.setColorFilter(Color.parseColor("#BFA8AE"));
         }
 
-        // Audio / Video toggle pills
+        // Audio / Video toggle pills (warm peach active matching reference)
         boolean hasVid = activeTrack.hasVideo();
         tabVideo.setAlpha(hasVid ? 1f : 0.45f);
         if (currentVideoMode) {
             tabAudio.setBackground(null);
-            tabAudio.setTextColor(Color.parseColor("#D1D5DB"));
+            tabAudio.setTextColor(Color.parseColor("#BFA8AE"));
             tabAudio.setTypeface(null, Typeface.NORMAL);
-            tabVideo.setBackgroundResource(R.drawable.bg_pill_toggle_active);
-            tabVideo.setTextColor(Color.parseColor("#121212"));
+            tabVideo.setBackgroundResource(R.drawable.bg_pill_toggle_rose);
+            tabVideo.setTextColor(Color.parseColor("#1A1015"));
             tabVideo.setTypeface(null, Typeface.BOLD);
 
             coverArt.setVisibility(View.GONE);
             videoWrap.setVisibility(View.VISIBLE);
             videoBadge.setText(activeTrack.isStreamSource() ? "●  STREAM · VIDEO" : "●  VIDEO · HD");
-            modeHint.setText("⊡  Ketuk layar penuh di video");
-            modeHint.setTextColor(Color.parseColor("#A7F3D0"));
+            modeHint.setText("⊡  Layar penuh");
+            modeHint.setTextColor(Color.parseColor("#E695AC"));
             if (playbackService != null && surfaceReady) {
                 playbackService.setVideoSurface(surfaceView.getHolder());
             }
         } else {
             tabAudio.setBackgroundResource(R.drawable.bg_pill_toggle_active);
-            tabAudio.setTextColor(Color.parseColor("#121212"));
+            tabAudio.setTextColor(Color.parseColor("#1A1015"));
             tabAudio.setTypeface(null, Typeface.BOLD);
             tabVideo.setBackground(null);
-            tabVideo.setTextColor(Color.parseColor("#E5E5E5"));
+            tabVideo.setTextColor(Color.parseColor("#BFA8AE"));
             tabVideo.setTypeface(null, Typeface.NORMAL);
 
             coverArt.setVisibility(View.VISIBLE);
             videoWrap.setVisibility(View.GONE);
             modeHint.setText(hasVid ? getString(R.string.np_video_available) : getString(R.string.np_audio_only));
-            modeHint.setTextColor(hasVid ? Color.parseColor("#1DB954") : Color.parseColor("#727272"));
+            modeHint.setTextColor(hasVid ? Color.parseColor("#F5D2BE") : Color.parseColor("#8A7379"));
             if (playbackService != null) {
                 playbackService.setVideoSurface(null);
             }
         }
 
-        // Dynamic background gradient
-        int tint = currentVideoMode ? 0xFF163C34 : activeTrack.accentColor;
+        // Warm espresso-plum dynamic background gradient
+        int tint = currentVideoMode ? 0xFF3A1E2B : ArtworkLoader.blendWarm(activeTrack.accentColor, 0xFF3D222D, 0.35f);
         GradientDrawable grad = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{ArtworkLoader.darken(tint, 0.92f), ArtworkLoader.darken(tint, 0.36f), 0xFF121212});
+                new int[]{tint, 0xFF1F1319, 0xFF120C10});
         root.setBackground(grad);
 
         if (activeTrack.id != lastRenderedTrackId) {

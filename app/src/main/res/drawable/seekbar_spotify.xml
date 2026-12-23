@@ -6,7 +6,7 @@
         <shape android:shape="rectangle">
             <corners android:radius="2dp" />
             <size android:height="3dp" />
-            <solid android:color="#3DFFFFFF" />
+            <solid android:color="#3DFBF3EF" />
         </shape>
     </item>
     <item
@@ -16,7 +16,7 @@
             <shape android:shape="rectangle">
                 <corners android:radius="2dp" />
                 <size android:height="3dp" />
-                <solid android:color="#66FFFFFF" />
+                <solid android:color="#66F5D2BE" />
             </shape>
         </clip>
     </item>
@@ -27,7 +27,7 @@
             <shape android:shape="rectangle">
                 <corners android:radius="2dp" />
                 <size android:height="3dp" />
-                <solid android:color="#FFFFFF" />
+                <solid android:color="#FBF3EF" />
             </shape>
         </clip>
     </item>

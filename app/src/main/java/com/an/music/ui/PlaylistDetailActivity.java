@@ -56,9 +56,9 @@ public class PlaylistDetailActivity extends BaseNavActivity {
         View root = findViewById(R.id.playlistRoot);
         GradientDrawable grad = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{ArtworkLoader.darken(playlist.accentColor, 0.85f),
-                        ArtworkLoader.darken(playlist.accentColor, 0.25f),
-                        0xFF121212, 0xFF121212});
+                new int[]{ArtworkLoader.blendWarm(playlist.accentColor, 0xFF331D28, 0.45f),
+                        0xFF1D1218,
+                        0xFF150E12, 0xFF150E12});
         root.setBackground(grad);
 
         applyEdgeToEdgeInsets(findViewById(R.id.playlistTopBar), findViewById(R.id.playlistBottomWrap));
@@ -178,7 +178,7 @@ public class PlaylistDetailActivity extends BaseNavActivity {
 
         ImageButton btnShuffle = new ImageButton(this);
         btnShuffle.setImageResource(R.drawable.ic_shuffle);
-        btnShuffle.setColorFilter(Color.parseColor("#1DB954"));
+        btnShuffle.setColorFilter(Color.parseColor("#F5D2BE"));
         btnShuffle.setBackgroundResource(android.R.color.transparent);
         btnShuffle.setPadding(dp(10), dp(10), dp(10), dp(10));
         LinearLayout.LayoutParams shlp = new LinearLayout.LayoutParams(dp(44), dp(44));
@@ -202,8 +202,8 @@ public class PlaylistDetailActivity extends BaseNavActivity {
 
         ImageButton btnPlayAll = new ImageButton(this);
         btnPlayAll.setImageResource(R.drawable.ic_play);
-        btnPlayAll.setColorFilter(Color.BLACK);
-        btnPlayAll.setBackgroundResource(R.drawable.bg_circle_green);
+        btnPlayAll.setColorFilter(Color.parseColor("#1A1015"));
+        btnPlayAll.setBackgroundResource(R.drawable.bg_circle_white);
         btnPlayAll.setPadding(dp(15), dp(14), dp(12), dp(14));
         btnPlayAll.setScaleType(ImageView.ScaleType.FIT_CENTER);
         btnPlayAll.setOnClickListener(new View.OnClickListener() {

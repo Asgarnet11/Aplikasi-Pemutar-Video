@@ -5,10 +5,10 @@
     android:layout_height="match_parent"
     android:background="@color/bg_base"
     android:orientation="vertical"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp">
+    android:paddingStart="22dp"
+    android:paddingEnd="22dp">
 
-    <!-- Top bar -->
+    <!-- Top bar matching reference -->
     <LinearLayout
         android:id="@+id/npTopBar"
         android:layout_width="match_parent"
@@ -16,15 +16,15 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingTop="10dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="6dp">
 
         <ImageButton
             android:id="@+id/npBtnClose"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Tutup"
-            android:padding="8dp"
+            android:padding="7dp"
             android:src="@drawable/ic_chevron_down" />
 
         <LinearLayout
@@ -39,8 +39,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
-                android:text="MEMUTAR DARI KOLEKSI"
-                android:textColor="#B3FFFFFF"
+                android:text="NOW PLAYING"
+                android:textColor="@color/text_secondary"
                 android:textSize="9sp"
                 android:textStyle="bold" />
 
@@ -52,28 +52,28 @@
                 android:maxLines="1"
                 android:text="Kopi &amp; Kode"
                 android:textColor="@color/text_primary"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/npBtnMore"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_circle_dark"
             android:contentDescription="Menu"
             android:padding="8dp"
             android:src="@drawable/ic_more_vert" />
     </LinearLayout>
 
-    <!-- Audio | Video Segmented Toggle -->
+    <!-- Audio | Video Segmented Toggle (peach active matching reference) -->
     <LinearLayout
         android:id="@+id/npToggleRow"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="4dp"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="8dp"
         android:background="@drawable/bg_pill_toggle"
         android:orientation="horizontal"
         android:padding="4dp">
@@ -85,12 +85,12 @@
             android:background="@drawable/bg_pill_toggle_active"
             android:clickable="true"
             android:focusable="true"
-            android:paddingStart="22dp"
+            android:paddingStart="24dp"
             android:paddingTop="7dp"
-            android:paddingEnd="22dp"
+            android:paddingEnd="24dp"
             android:paddingBottom="7dp"
             android:text="@string/np_audio"
-            android:textColor="#121212"
+            android:textColor="@color/text_on_accent"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -100,26 +100,25 @@
             android:layout_height="wrap_content"
             android:clickable="true"
             android:focusable="true"
-            android:paddingStart="22dp"
+            android:paddingStart="24dp"
             android:paddingTop="7dp"
-            android:paddingEnd="22dp"
+            android:paddingEnd="24dp"
             android:paddingBottom="7dp"
             android:text="@string/np_video"
-            android:textColor="#E5E5E5"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:textStyle="normal" />
     </LinearLayout>
 
-    <!-- Media Stage (Audio Cover OR Video SurfaceView) -->
+    <!-- Media Stage (Square Cover OR SurfaceView 16:9) -->
     <FrameLayout
         android:id="@+id/npMediaStage"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:paddingTop="4dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="6dp">
 
-        <!-- Audio Cover Art (square 1:1) -->
         <ImageView
             android:id="@+id/npCoverArt"
             android:layout_width="310dp"
@@ -128,10 +127,9 @@
             android:background="@drawable/bg_card_elevated"
             android:clipToOutline="true"
             android:contentDescription="Album Art"
-            android:elevation="12dp"
+            android:elevation="16dp"
             android:scaleType="centerCrop" />
 
-        <!-- Video Surface Container (16:9 cinema card) -->
         <LinearLayout
             android:id="@+id/npVideoWrap"
             android:layout_width="match_parent"
@@ -145,7 +143,7 @@
                 android:id="@+id/npVideoFrame"
                 android:layout_width="match_parent"
                 android:layout_height="202dp"
-                android:background="#020617"
+                android:background="#0F0A0D"
                 android:clipToOutline="true">
 
                 <SurfaceView
@@ -166,7 +164,7 @@
                     android:paddingEnd="8dp"
                     android:paddingBottom="4dp"
                     android:text="●  VIDEO"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/accent_peach"
                     android:textSize="9sp"
                     android:textStyle="bold" />
 
@@ -189,21 +187,20 @@
                 android:layout_marginTop="10dp"
                 android:gravity="center"
                 android:text="Posisi putar tetap sinkron saat beralih mode"
-                android:textColor="#6EE7B7"
+                android:textColor="@color/accent_peach"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Buffering indicator -->
         <ProgressBar
             android:id="@+id/npBuffering"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="center"
-            android:indeterminateTint="@color/accent_green"
+            android:indeterminateTint="@color/accent_peach"
             android:visibility="gone" />
     </FrameLayout>
 
-    <!-- Bottom Controls Section (hidden in fullscreen landscape) -->
+    <!-- Bottom Controls Section -->
     <LinearLayout
         android:id="@+id/npControlsContainer"
         android:layout_width="match_parent"
@@ -211,7 +208,6 @@
         android:orientation="vertical"
         android:paddingBottom="18dp">
 
-        <!-- Title, Artist, Source Badge & Heart -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -251,7 +247,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="Lana &amp; Senja"
-                        android:textColor="#CCFFFFFF"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
                     <TextView
@@ -265,7 +261,7 @@
                         android:paddingEnd="6dp"
                         android:paddingBottom="2dp"
                         android:text="OFFLINE"
-                        android:textColor="#E2E8F0"
+                        android:textColor="@color/text_primary"
                         android:textSize="9sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -281,7 +277,7 @@
                 android:src="@drawable/ic_heart_outline" />
         </LinearLayout>
 
-        <!-- SeekBar (3dp thin track + clean 12dp thumb with inset padding so never clipped) -->
+        <!-- SeekBar -->
         <SeekBar
             android:id="@+id/npSeekBar"
             android:layout_width="match_parent"
@@ -321,7 +317,7 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Spotify Playback Controls Row -->
+        <!-- Playback Controls (big warm peach Play/Pause matching reference!) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -365,7 +361,7 @@
                 android:padding="18dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_play"
-                android:tint="#000000" />
+                android:tint="@color/text_on_accent" />
 
             <View
                 android:layout_width="14dp"
@@ -395,14 +391,15 @@
                 android:src="@drawable/ic_repeat" />
         </LinearLayout>
 
-        <!-- Utility Row -->
+        <!-- Bottom Utility Pill Bar (matching reference!) -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_card"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
 
             <TextView
                 android:id="@+id/npBtnAddPlaylist"
@@ -421,7 +418,7 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="@string/np_video_available"
-                android:textColor="@color/accent_green"
+                android:textColor="@color/accent_peach"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -430,7 +427,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:padding="6dp"
-                android:text="≡  Antrean"
+                android:text="≡  Queue"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />

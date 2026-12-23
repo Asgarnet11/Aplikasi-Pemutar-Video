@@ -93,7 +93,7 @@ public class TrackAdapter extends BaseAdapter {
 
         ArtworkLoader.loadTrackCover(h.cover, t, 140);
         h.title.setText(t.title);
-        h.title.setTextColor(active ? Color.parseColor("#1DB954") : Color.WHITE);
+        h.title.setTextColor(active ? Color.parseColor("#F5D2BE") : Color.parseColor("#FBF3EF"));
         h.title.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
 
         h.videoBadge.setVisibility(t.hasVideo() ? View.VISIBLE : View.GONE);

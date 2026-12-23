@@ -45,12 +45,33 @@ public class HomeActivity extends BaseNavActivity {
         View nav = findViewById(R.id.bottomNavContainer);
         setupChrome(TAB_HOME, topContent, nav);
 
-        // Subtle Spotify top wash gradient
+        // Warm espresso-plum top wash matching Sunset Reference
         View scroll = findViewById(R.id.homeScroll);
         GradientDrawable wash = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF1C2B21, 0xFF121212, 0xFF121212});
+                new int[]{0xFF331D28, 0xFF1A1116, 0xFF150E12});
         scroll.setBackground(wash);
+
+        // Hero Featured Card ("Evening Vibes")
+        ImageView heroImg = findViewById(R.id.homeHeroImage);
+        ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_evening_vibes, 512);
+        View heroScrim = findViewById(R.id.homeHeroScrim);
+        GradientDrawable scrim = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x18150E12, 0x55150E12, 0xDD150E12});
+        heroScrim.setBackground(scrim);
+        View.OnClickListener heroClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                List<Track> all = db.getRecentlyPlayed(6);
+                if (!all.isEmpty() && playbackService != null) {
+                    playbackService.playQueue(all, 0, "Evening Vibes", false);
+                    openNowPlaying();
+                }
+            }
+        };
+        findViewById(R.id.homeHeroCard).setOnClickListener(heroClick);
+        findViewById(R.id.homeHeroPlayBtn).setOnClickListener(heroClick);
 
         greetingView = findViewById(R.id.homeGreeting);
         quickPickContainer = findViewById(R.id.homeQuickPickContainer);
@@ -93,10 +114,10 @@ public class HomeActivity extends BaseNavActivity {
 
     private void updateGreeting() {
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        if (hour < 11) greetingView.setText("Selamat pagi");
-        else if (hour < 15) greetingView.setText("Selamat siang");
-        else if (hour < 18) greetingView.setText("Selamat sore");
-        else greetingView.setText("Selamat malam");
+        if (hour < 11) greetingView.setText("an · Selamat pagi");
+        else if (hour < 15) greetingView.setText("an · Selamat siang");
+        else if (hour < 18) greetingView.setText("an · Selamat sore");
+        else greetingView.setText("an · Selamat malam");
     }
 
     private void loadContent() {
@@ -260,8 +281,9 @@ public class HomeActivity extends BaseNavActivity {
 
             ImageView playDot = new ImageView(this);
             playDot.setImageResource(R.drawable.ic_play);
-            playDot.setBackgroundResource(R.drawable.bg_circle_green);
-            playDot.setPadding(dp(8), dp(8), dp(7), dp(8));
+            playDot.setColorFilter(0xFF1A1015);
+            playDot.setBackgroundResource(R.drawable.bg_circle_white);
+            playDot.setPadding(dp(9), dp(9), dp(8), dp(9));
             android.widget.FrameLayout.LayoutParams plp = new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM | Gravity.END);
             plp.setMargins(0, 0, dp(10), dp(10));
             stage.addView(playDot, plp);
@@ -321,7 +343,7 @@ public class HomeActivity extends BaseNavActivity {
             boolean active = (t.id == activeTrackId);
             ArtworkLoader.loadTrackCover(cover, t, 140);
             title.setText(t.title);
-            title.setTextColor(active ? Color.parseColor("#1DB954") : Color.WHITE);
+            title.setTextColor(active ? Color.parseColor("#F5D2BE") : Color.parseColor("#FBF3EF"));
             title.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
             vBadge.setVisibility(t.hasVideo() ? View.VISIBLE : View.GONE);
             sBadge.setVisibility(View.VISIBLE);

@@ -124,7 +124,7 @@ public class SearchActivity extends BaseNavActivity {
             chip.setText(pair[0]);
             chip.setTextSize(12);
             chip.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
-            chip.setTextColor(active ? Color.BLACK : Color.WHITE);
+            chip.setTextColor(active ? Color.parseColor("#1A1015") : Color.parseColor("#FBF3EF"));
             chip.setBackgroundResource(active ? R.drawable.bg_chip_active : R.drawable.bg_chip_inactive);
             chip.setPadding(dp(14), dp(7), dp(14), dp(7));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -146,12 +146,12 @@ public class SearchActivity extends BaseNavActivity {
     private void buildCategories() {
         categoryGrid.removeAllViews();
         final String[][] cats = {
-                {"Video Klip", "Mode visual HD", "#0F766E", "#115E59", MusicDbHelper.FILTER_VIDEO},
-                {"Fokus", "Lo-Fi & Instrumental", "#6D28D9", "#4C1D95", MusicDbHelper.FILTER_AUDIO},
-                {"Stream Online", "Kurasi bebas royalti", "#C2410C", "#7C2D12", MusicDbHelper.FILTER_STREAM},
-                {"File HP", "MP3 & MP4 lokal", "#334155", "#0F172A", MusicDbHelper.FILTER_OFFLINE},
-                {"Malam Tenang", "Ambient & Akustik", "#1D4ED8", "#1E3A8A", "QUERY:Malam"},
-                {"Favorit", "Lagu yang disukai", "#BE123C", "#881337", "LIKED"}
+                {"Video Klip", "Mode visual HD", "#4A2736", "#23151D", MusicDbHelper.FILTER_VIDEO},
+                {"Fokus", "Lo-Fi & Instrumental", "#3D264A", "#1C1324", MusicDbHelper.FILTER_AUDIO},
+                {"Stream Online", "Kurasi bebas royalti", "#5A2F26", "#261513", MusicDbHelper.FILTER_STREAM},
+                {"File HP", "MP3 & MP4 lokal", "#2E2833", "#18131A", MusicDbHelper.FILTER_OFFLINE},
+                {"Malam Tenang", "Ambient & Akustik", "#262B47", "#141624", "QUERY:Malam"},
+                {"Favorit", "Lagu yang disukai", "#5C2235", "#291019", "LIKED"}
         };
 
         for (int i = 0; i < cats.length; i += 2) {

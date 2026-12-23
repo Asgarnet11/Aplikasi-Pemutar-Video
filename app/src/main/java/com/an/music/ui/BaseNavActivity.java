@@ -101,20 +101,26 @@ public abstract class BaseNavActivity extends Activity implements PlaybackListen
         TextView searchLbl = findViewById(R.id.navSearchLabel);
         TextView libLbl = findViewById(R.id.navLibraryLabel);
 
-        if (homeIcon != null) homeIcon.setImageResource(activeTab == TAB_HOME ? R.drawable.ic_home_filled : R.drawable.ic_home_outline);
-        if (searchIcon != null) searchIcon.setColorFilter(activeTab == TAB_SEARCH ? Color.WHITE : Color.parseColor("#B3B3B3"));
-        if (libIcon != null) libIcon.setImageResource(activeTab == TAB_LIBRARY ? R.drawable.ic_library_filled : R.drawable.ic_library_outline);
+        if (homeIcon != null) {
+            homeIcon.setImageResource(activeTab == TAB_HOME ? R.drawable.ic_home_filled : R.drawable.ic_home_outline);
+            homeIcon.setColorFilter(activeTab == TAB_HOME ? Color.parseColor("#F5D2BE") : Color.parseColor("#9E8990"));
+        }
+        if (searchIcon != null) searchIcon.setColorFilter(activeTab == TAB_SEARCH ? Color.parseColor("#F5D2BE") : Color.parseColor("#9E8990"));
+        if (libIcon != null) {
+            libIcon.setImageResource(activeTab == TAB_LIBRARY ? R.drawable.ic_library_filled : R.drawable.ic_library_outline);
+            libIcon.setColorFilter(activeTab == TAB_LIBRARY ? Color.parseColor("#F5D2BE") : Color.parseColor("#9E8990"));
+        }
 
         if (homeLbl != null) {
-            homeLbl.setTextColor(activeTab == TAB_HOME ? Color.WHITE : Color.parseColor("#B3B3B3"));
+            homeLbl.setTextColor(activeTab == TAB_HOME ? Color.parseColor("#F5D2BE") : Color.parseColor("#9E8990"));
             homeLbl.setTypeface(null, activeTab == TAB_HOME ? Typeface.BOLD : Typeface.NORMAL);
         }
         if (searchLbl != null) {
-            searchLbl.setTextColor(activeTab == TAB_SEARCH ? Color.WHITE : Color.parseColor("#B3B3B3"));
+            searchLbl.setTextColor(activeTab == TAB_SEARCH ? Color.parseColor("#F5D2BE") : Color.parseColor("#9E8990"));
             searchLbl.setTypeface(null, activeTab == TAB_SEARCH ? Typeface.BOLD : Typeface.NORMAL);
         }
         if (libLbl != null) {
-            libLbl.setTextColor(activeTab == TAB_LIBRARY ? Color.WHITE : Color.parseColor("#B3B3B3"));
+            libLbl.setTextColor(activeTab == TAB_LIBRARY ? Color.parseColor("#F5D2BE") : Color.parseColor("#9E8990"));
             libLbl.setTypeface(null, activeTab == TAB_LIBRARY ? Typeface.BOLD : Typeface.NORMAL);
         }
 

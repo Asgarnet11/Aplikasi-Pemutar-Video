@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="@string/nav_home"
+            android:text="Discover"
             android:textColor="@color/text_secondary"
             android:textSize="10sp" />
     </LinearLayout>
@@ -63,7 +63,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="@string/nav_search"
+            android:text="Search"
             android:textColor="@color/text_secondary"
             android:textSize="10sp" />
     </LinearLayout>
@@ -93,7 +93,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="@string/nav_library"
+            android:text="Library"
             android:textColor="@color/text_secondary"
             android:textSize="10sp" />
     </LinearLayout>
