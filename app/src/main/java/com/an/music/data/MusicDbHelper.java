@@ -20,7 +20,7 @@ public class MusicDbHelper extends SQLiteOpenHelper {
     public static final String FILTER_STREAM = "STREAM";
 
     private static final String DB_NAME = "an_music.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     private static MusicDbHelper sInstance;
     private final Context appContext;
@@ -351,7 +351,7 @@ public class MusicDbHelper extends SQLiteOpenHelper {
     public List<Playlist> getAllPlaylists() {
         List<Playlist> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        Cursor c = db.rawQuery("SELECT * FROM playlists ORDER BY (CASE WHEN system_key = 'LIKED' THEN 0 WHEN system_key IS NOT NULL THEN 1 ELSE 2 END), id ASC", null);
+        Cursor c = db.rawQuery("SELECT * FROM playlists ORDER BY (CASE WHEN system_key IS NULL OR system_key = '' THEN 0 WHEN system_key = 'LIKED' THEN 1 ELSE 2 END), id ASC", null);
         try {
             while (c.moveToNext()) {
                 Playlist p = readPlaylist(c);

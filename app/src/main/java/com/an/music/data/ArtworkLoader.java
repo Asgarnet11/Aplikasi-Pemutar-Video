@@ -106,8 +106,68 @@ public final class ArtworkLoader {
         }
     }
 
-    public static void loadPlaylistCover(ImageView target, Playlist playlist, int sizePx) {
+    public static void loadRemoteUrl(final ImageView target, final String url, final int fallbackRes, final int sizePx) {
+        if (target == null) return;
+        loadDrawable(target, fallbackRes, sizePx);
+        if (url == null || url.trim().isEmpty()) return;
+        final String key = "url_" + url;
+        target.setTag(key);
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) {
+            target.setImageBitmap(cached);
+            return;
+        }
+        EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Bitmap remote = downloadBitmap(url);
+                if (remote != null) {
+                    CACHE.put(key, remote);
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (key.equals(target.getTag())) {
+                                target.setImageBitmap(remote);
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    public static void loadPlaylistCover(final ImageView target, final Playlist playlist, final int sizePx) {
         if (target == null || playlist == null) return;
+        // Load official remote cover URL for playlists with remote tracks (e.g. For Revenge album)
+        if (playlist != null && !playlist.isSystem() && playlist.name != null
+                && playlist.name.toLowerCase().contains("perayaan patah hati")) {
+            final String key = "pl_url_" + SeedCatalog.FOR_REVENGE_COVER;
+            target.setTag(key);
+            Bitmap cached = CACHE.get(key);
+            if (cached != null) {
+                target.setImageBitmap(cached);
+                return;
+            }
+            loadDrawable(target, pickPlaylistCoverRes(playlist), sizePx);
+            EXECUTOR.execute(new Runnable() {
+                @Override
+                public void run() {
+                    final Bitmap remote = downloadBitmap(SeedCatalog.FOR_REVENGE_COVER);
+                    if (remote != null) {
+                        CACHE.put(key, remote);
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (key.equals(target.getTag())) {
+                                    target.setImageBitmap(remote);
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+            return;
+        }
         loadDrawable(target, pickPlaylistCoverRes(playlist), sizePx);
     }
 

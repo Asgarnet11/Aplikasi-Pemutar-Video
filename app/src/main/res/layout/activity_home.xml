@@ -247,12 +247,12 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <!-- Trending / Stream Pilihan -->
+            <!-- Album Tracklist -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="Trending · Stream Pilihan"
+                android:text="For Revenge · Preview Resmi 30s"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />

@@ -52,21 +52,27 @@ public class HomeActivity extends BaseNavActivity {
                 new int[]{0xFF331D28, 0xFF1A1116, 0xFF150E12});
         scroll.setBackground(wash);
 
-        // Hero Featured Card ("Evening Vibes")
+        // Hero Featured Card: Album For Revenge (Playlist Pertama)
         ImageView heroImg = findViewById(R.id.homeHeroImage);
-        ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_evening_vibes, 512);
+        ArtworkLoader.loadRemoteUrl(heroImg, com.an.music.data.SeedCatalog.FOR_REVENGE_COVER, R.drawable.cover_sunset_city, 512);
+        ((TextView) findViewById(R.id.homeHeroTitle)).setText("Perayaan Patah Hati");
+        ((TextView) findViewById(R.id.homeHeroSub)).setText("For Revenge · Babak 1 · 9 lagu (Preview 30 dtk)");
         View heroScrim = findViewById(R.id.homeHeroScrim);
         GradientDrawable scrim = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x18150E12, 0x55150E12, 0xDD150E12});
+                new int[]{0x18150E12, 0x60150E12, 0xE6150E12});
         heroScrim.setBackground(scrim);
         View.OnClickListener heroClick = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                List<Track> all = db.getRecentlyPlayed(6);
-                if (!all.isEmpty() && playbackService != null) {
-                    playbackService.playQueue(all, 0, "Evening Vibes", false);
-                    openNowPlaying();
+                List<Playlist> allPl = db.getAllPlaylists();
+                if (!allPl.isEmpty()) {
+                    Playlist first = allPl.get(0);
+                    List<Track> albumTracks = db.getTracksForPlaylist(first);
+                    if (!albumTracks.isEmpty() && playbackService != null) {
+                        playbackService.playQueue(albumTracks, 0, first.name, false);
+                        openNowPlaying();
+                    }
                 }
             }
         };
@@ -244,6 +250,16 @@ public class HomeActivity extends BaseNavActivity {
     private void buildVideoShelf() {
         videoShelf.removeAllViews();
         final List<Track> videos = db.getVideoTracks();
+        if (videos.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("Belum ada video — tekan + untuk tambah URL MP4 atau Scan HP.");
+            empty.setTextColor(Color.parseColor("#BFA8AE"));
+            empty.setTextSize(12);
+            empty.setPadding(dp(12), dp(14), dp(12), dp(14));
+            empty.setBackgroundResource(R.drawable.bg_card);
+            videoShelf.addView(empty);
+            return;
+        }
         for (int i = 0; i < videos.size(); i++) {
             final Track t = videos.get(i);
             final int idx = i;
@@ -327,7 +343,7 @@ public class HomeActivity extends BaseNavActivity {
         streamList.removeAllViews();
         final List<Track> streams = db.getStreamTracks();
         LayoutInflater inf = LayoutInflater.from(this);
-        for (int i = 0; i < Math.min(4, streams.size()); i++) {
+        for (int i = 0; i < Math.min(9, streams.size()); i++) {
             final Track t = streams.get(i);
             final int idx = i;
             View row = inf.inflate(R.layout.item_track, streamList, false);
