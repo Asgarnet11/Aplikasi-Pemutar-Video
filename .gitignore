@@ -1,0 +1,7 @@
+.gradle/
+build/
+.vscode/
+output/*.idsig
+*.iml
+local.properties
+.DS_Store
