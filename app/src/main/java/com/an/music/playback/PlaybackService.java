@@ -14,6 +14,8 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
+import android.media.audiofx.BassBoost;
+import android.media.audiofx.Equalizer;
 import android.media.session.MediaSession;
 import android.net.Uri;
 import android.os.Binder;
@@ -59,6 +61,12 @@ public class PlaybackService extends Service {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private SurfaceHolder activeSurfaceHolder;
+    private Equalizer equalizer;
+    private BassBoost bassBoost;
+    private boolean eqEnabled = false;
+    private int bassBoostStrength = 0; // 0..1000
+    private short[] savedBandLevels;
+    private long sleepEndTimeMs = 0L;
 
     private boolean isPrepared = false;
     private boolean isBuffering = false;
@@ -76,6 +84,14 @@ public class PlaybackService extends Service {
     private final Runnable progressTicker = new Runnable() {
         @Override
         public void run() {
+            if (sleepEndTimeMs > 0L) {
+                long rem = sleepEndTimeMs - System.currentTimeMillis();
+                if (rem <= 0L) {
+                    sleepEndTimeMs = 0L;
+                    pause();
+                    notifyError("Sleep timer selesai — pemutaran dijeda");
+                }
+            }
             if (mediaPlayer != null && isPrepared) {
                 try {
                     if (mediaPlayer.isPlaying()) {
@@ -153,6 +169,8 @@ public class PlaybackService extends Service {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         queueManager.setShuffleEnabled(sp.getBoolean("shuffle", false));
         queueManager.setRepeatMode(sp.getInt("repeat_mode", QueueManager.REPEAT_ALL));
+        eqEnabled = sp.getBoolean("eq_enabled", false);
+        bassBoostStrength = sp.getInt("bass_boost", 0);
         long lastId = sp.getLong("last_track_id", -1);
         MusicDbHelper db = MusicDbHelper.getInstance(this);
         List<Track> all = db.getAllTracks();
@@ -227,6 +245,9 @@ public class PlaybackService extends Service {
         st.repeatMode = queueManager.getRepeatMode();
         st.positionMs = lastKnownPosition;
         st.durationMs = lastKnownDuration;
+        st.sleepRemainingMs = sleepEndTimeMs > 0L ? Math.max(0L, sleepEndTimeMs - System.currentTimeMillis()) : 0L;
+        st.eqEnabled = eqEnabled;
+        st.bassBoostStrength = bassBoostStrength;
         return st;
     }
 
@@ -265,6 +286,98 @@ public class PlaybackService extends Service {
     public void addToQueue(Track track) {
         queueManager.addToQueue(track);
         notifyState();
+    }
+
+    public void moveQueueItem(int fromIndex, int toIndex) {
+        if (queueManager.moveItem(fromIndex, toIndex)) {
+            notifyState();
+        }
+    }
+
+    // --- Sleep Timer ---
+    public void setSleepTimerMinutes(int minutes) {
+        if (minutes <= 0) {
+            sleepEndTimeMs = 0L;
+        } else {
+            sleepEndTimeMs = System.currentTimeMillis() + minutes * 60_000L;
+        }
+        notifyState();
+    }
+
+    public long getSleepRemainingMs() {
+        return sleepEndTimeMs > 0L ? Math.max(0L, sleepEndTimeMs - System.currentTimeMillis()) : 0L;
+    }
+
+    // --- Audio Equalizer & Bass Boost ---
+    public Equalizer getEqualizer() {
+        attachAudioEffects();
+        return equalizer;
+    }
+
+    public BassBoost getBassBoost() {
+        attachAudioEffects();
+        return bassBoost;
+    }
+
+    public boolean isEqEnabled() { return eqEnabled; }
+    public int getBassBoostStrength() { return bassBoostStrength; }
+
+    public void setEqEnabled(boolean enabled) {
+        this.eqEnabled = enabled;
+        try { if (equalizer != null) equalizer.setEnabled(enabled); } catch (Exception ignored) {}
+        try { if (bassBoost != null) bassBoost.setEnabled(enabled); } catch (Exception ignored) {}
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("eq_enabled", enabled).apply();
+        notifyState();
+    }
+
+    public void setEqBandLevel(short band, short levelMb) {
+        attachAudioEffects();
+        try {
+            if (equalizer != null && band < equalizer.getNumberOfBands()) {
+                equalizer.setBandLevel(band, levelMb);
+                if (savedBandLevels == null || savedBandLevels.length != equalizer.getNumberOfBands()) {
+                    savedBandLevels = new short[equalizer.getNumberOfBands()];
+                }
+                savedBandLevels[band] = levelMb;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public void setBassBoostStrength(int strength) {
+        this.bassBoostStrength = Math.max(0, Math.min(1000, strength));
+        attachAudioEffects();
+        try {
+            if (bassBoost != null && bassBoost.getStrengthSupported()) {
+                bassBoost.setStrength((short) this.bassBoostStrength);
+            }
+        } catch (Exception ignored) {}
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("bass_boost", this.bassBoostStrength).apply();
+        notifyState();
+    }
+
+    private void attachAudioEffects() {
+        if (mediaPlayer == null) return;
+        try {
+            int sessionId = mediaPlayer.getAudioSessionId();
+            if (sessionId <= 0) return;
+            if (equalizer == null) {
+                equalizer = new Equalizer(0, sessionId);
+                equalizer.setEnabled(eqEnabled);
+                if (savedBandLevels != null) {
+                    for (short b = 0; b < Math.min(savedBandLevels.length, equalizer.getNumberOfBands()); b++) {
+                        equalizer.setBandLevel(b, savedBandLevels[b]);
+                    }
+                }
+            }
+            if (bassBoost == null) {
+                bassBoost = new BassBoost(0, sessionId);
+                bassBoost.setEnabled(eqEnabled);
+                if (bassBoost.getStrengthSupported()) {
+                    bassBoost.setStrength((short) bassBoostStrength);
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public void removeFromQueue(int index) {
@@ -557,6 +670,7 @@ public class PlaybackService extends Service {
                     requestAudioFocus();
                     try { mp.start(); } catch (Exception ignored) {}
                 }
+                attachAudioEffects();
                 saveState();
                 updateMediaSessionAndNotification();
                 notifyProgress();
@@ -738,6 +852,14 @@ public class PlaybackService extends Service {
     public void onDestroy() {
         saveState();
         mainHandler.removeCallbacks(progressTicker);
+        if (equalizer != null) {
+            try { equalizer.release(); } catch (Exception ignored) {}
+            equalizer = null;
+        }
+        if (bassBoost != null) {
+            try { bassBoost.release(); } catch (Exception ignored) {}
+            bassBoost = null;
+        }
         if (mediaPlayer != null) {
             try { mediaPlayer.release(); } catch (Exception ignored) {}
             mediaPlayer = null;

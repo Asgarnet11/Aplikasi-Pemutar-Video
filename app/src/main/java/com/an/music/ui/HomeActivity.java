@@ -34,6 +34,8 @@ public class HomeActivity extends BaseNavActivity {
     private LinearLayout videoShelf;
     private LinearLayout streamList;
     private boolean audiusLoaded = false;
+    private int heroIndex = 0;
+    private List<Track> cachedAudiusTracks = new ArrayList<>();
     private TextView greetingView;
     private MusicDbHelper db;
     private long activeTrackId = -1;
@@ -55,11 +57,29 @@ public class HomeActivity extends BaseNavActivity {
                 new int[]{0xFF331D28, 0xFF1A1116, 0xFF150E12});
         scroll.setBackground(wash);
 
-        // Hero Featured Card: Album For Revenge (Playlist Pertama)
-        ImageView heroImg = findViewById(R.id.homeHeroImage);
-        ArtworkLoader.loadRemoteUrl(heroImg, com.an.music.data.SeedCatalog.FOR_REVENGE_COVER, R.drawable.cover_sunset_city, 512);
-        ((TextView) findViewById(R.id.homeHeroTitle)).setText("Perayaan Patah Hati");
-        ((TextView) findViewById(R.id.homeHeroSub)).setText("For Revenge · Babak 1 · 9 lagu (Preview 30 dtk)");
+        // Top status bar scrim for clean legibility when scrolling
+        View statusScrim = findViewById(R.id.homeStatusScrim);
+        if (statusScrim != null) {
+            GradientDrawable scrimBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xEE150E12, 0xBB150E12, 0x00150E12});
+            statusScrim.setBackground(scrimBg);
+        }
+
+        // Interactive Hero Carousel (3 slides)
+        renderHeroSlide();
+        View.OnClickListener dotCycle = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                heroIndex = (heroIndex + 1) % 3;
+                renderHeroSlide();
+            }
+        };
+        findViewById(R.id.homeHeroDots).setOnClickListener(dotCycle);
+        findViewById(R.id.heroDot0).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { heroIndex = 0; renderHeroSlide(); } });
+        findViewById(R.id.heroDot1).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { heroIndex = 1; renderHeroSlide(); } });
+        findViewById(R.id.heroDot2).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { heroIndex = 2; renderHeroSlide(); } });
+
         View heroScrim = findViewById(R.id.homeHeroScrim);
         GradientDrawable scrim = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -68,14 +88,22 @@ public class HomeActivity extends BaseNavActivity {
         View.OnClickListener heroClick = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                List<Playlist> allPl = db.getAllPlaylists();
-                if (!allPl.isEmpty()) {
-                    Playlist first = allPl.get(0);
-                    List<Track> albumTracks = db.getTracksForPlaylist(first);
-                    if (!albumTracks.isEmpty() && playbackService != null) {
-                        playbackService.playQueue(albumTracks, 0, first.name, false);
-                        openNowPlaying();
+                if (heroIndex == 0) {
+                    List<Playlist> allPl = db.getAllPlaylists();
+                    if (!allPl.isEmpty()) {
+                        Playlist first = allPl.get(0);
+                        List<Track> albumTracks = db.getTracksForPlaylist(first);
+                        if (!albumTracks.isEmpty() && playbackService != null) {
+                            playbackService.playQueue(albumTracks, 0, first.name, false);
+                            openNowPlaying();
+                        }
                     }
+                } else if (heroIndex == 1 && !cachedAudiusTracks.isEmpty() && playbackService != null) {
+                    for (Track t : cachedAudiusTracks) if (t.id <= 0) db.insertTrack(t);
+                    playbackService.playQueue(cachedAudiusTracks, 0, "Audius Trending", false);
+                    openNowPlaying();
+                } else {
+                    switchTab(SearchActivity.class);
                 }
             }
         };
@@ -130,6 +158,35 @@ public class HomeActivity extends BaseNavActivity {
         else greetingView.setText("an · Selamat malam");
     }
 
+    private void renderHeroSlide() {
+        ImageView heroImg = findViewById(R.id.homeHeroImage);
+        TextView heroTitle = findViewById(R.id.homeHeroTitle);
+        TextView heroSub = findViewById(R.id.homeHeroSub);
+        if (heroIndex == 0) {
+            ArtworkLoader.loadRemoteUrl(heroImg, com.an.music.data.SeedCatalog.FOR_REVENGE_COVER, R.drawable.cover_sunset_city, 512);
+            heroTitle.setText("Perayaan Patah Hati");
+            heroSub.setText("For Revenge · Babak 1 · 9 lagu (Preview 30 dtk)");
+        } else if (heroIndex == 1) {
+            ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_evening_vibes, 512);
+            heroTitle.setText("Trending Full Track");
+            heroSub.setText("Streaming gratis & legal via Audius Open API");
+        } else {
+            ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_midnight_drive, 512);
+            heroTitle.setText("Explore & Switch Video");
+            heroSub.setText("Cari lagu, lirik LRCLIB, atau putar klip MP4");
+        }
+        int[] dotIds = {R.id.heroDot0, R.id.heroDot1, R.id.heroDot2};
+        for (int i = 0; i < dotIds.length; i++) {
+            View dot = findViewById(dotIds[i]);
+            if (dot != null) {
+                dot.setBackgroundResource(i == heroIndex ? R.drawable.bg_chip_active : R.drawable.bg_badge_offline);
+                android.view.ViewGroup.LayoutParams lp = dot.getLayoutParams();
+                lp.width = dp(i == heroIndex ? 16 : 6);
+                dot.setLayoutParams(lp);
+            }
+        }
+    }
+
     private void loadContent() {
         buildQuickPicks();
         buildRecentShelf();
@@ -153,6 +210,7 @@ public class HomeActivity extends BaseNavActivity {
             @Override
             public void onSuccess(final List<Track> tracks) {
                 audiusLoaded = true;
+                cachedAudiusTracks = tracks != null ? new ArrayList<>(tracks) : new ArrayList<Track>();
                 audiusShelf.removeAllViews();
                 if (tracks == null || tracks.isEmpty()) {
                     TextView empty = new TextView(HomeActivity.this);
@@ -439,7 +497,20 @@ public class HomeActivity extends BaseNavActivity {
 
     private void loadStreamSection() {
         streamList.removeAllViews();
-        final List<Track> streams = db.getStreamTracks();
+        List<Track> tracks = new ArrayList<>();
+        String contextName = "Stream Pilihan";
+        List<Playlist> allPl = db.getAllPlaylists();
+        if (!allPl.isEmpty()) {
+            Playlist first = allPl.get(0);
+            tracks = db.getTracksForPlaylist(first);
+            contextName = first.name;
+        }
+        if (tracks.isEmpty()) {
+            tracks = db.getStreamTracks();
+            contextName = "Stream Pilihan";
+        }
+        final List<Track> streams = tracks;
+        final String playContext = contextName;
         LayoutInflater inf = LayoutInflater.from(this);
         for (int i = 0; i < Math.min(9, streams.size()); i++) {
             final Track t = streams.get(i);
@@ -468,7 +539,7 @@ public class HomeActivity extends BaseNavActivity {
                 @Override
                 public void onClick(View v) {
                     if (playbackService != null) {
-                        playbackService.playQueue(streams, idx, "Stream Pilihan", false);
+                        playbackService.playQueue(streams, idx, playContext, false);
                         openNowPlaying();
                     }
                 }

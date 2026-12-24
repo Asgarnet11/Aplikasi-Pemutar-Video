@@ -1,5 +1,6 @@
 import com.an.music.model.Track;
 import com.an.music.playback.QueueManager;
+import com.an.music.util.LrcParser;
 import com.an.music.util.TimeUtils;
 import com.an.music.util.UrlValidator;
 
@@ -15,6 +16,8 @@ public class RunUnitTests {
         testQueueNextPrevAndRepeat();
         testQueueShuffleAndRestore();
         testQueuePlayNextAddRemove();
+        testQueueMoveItem();
+        testLrcParser();
         System.out.println("ALL UNIT TESTS PASSED");
     }
 
@@ -107,5 +110,33 @@ public class RunUnitTests {
         q.moveToIndex(2); // track 2
         q.removeAt(0); // remove track 1 before current
         check(q.getCurrentTrack().id == 2 && q.getCurrentIndex() == 1, "index shifts when removing before current");
+    }
+
+    private static void testQueueMoveItem() {
+        QueueManager q = new QueueManager(new Random(3));
+        q.setQueue(Arrays.asList(
+                makeTrack(1, "One", "1.mp3", null),
+                makeTrack(2, "Two", "2.mp3", null),
+                makeTrack(3, "Three", "3.mp3", null),
+                makeTrack(4, "Four", "4.mp3", null)
+        ), 1); // current = track 2
+        check(q.moveItem(3, 0), "move 3->0 ok");
+        check(q.getQueue().get(0).id == 4, "track 4 moved to top");
+        check(q.getCurrentTrack().id == 2 && q.getCurrentIndex() == 2, "current pointer shifted right");
+        check(q.moveItem(2, 1), "move current 2->1 ok");
+        check(q.getCurrentTrack().id == 2 && q.getCurrentIndex() == 1, "current followed itself");
+        check(!q.moveItem(-1, 2) && !q.moveItem(1, 1), "invalid moves rejected");
+    }
+
+    private static void testLrcParser() {
+        String sample = "[00:13.97] Di setiap masa\n[00:21.25] Menua bersama\n[00:28.5] Senja membiru\n";
+        List<LrcParser.LrcLine> lines = LrcParser.parse(sample);
+        check(lines.size() == 3, "parsed 3 lines");
+        check(lines.get(0).timeMs == 13970, "parsed 13.97s");
+        check(lines.get(2).timeMs == 28500, "parsed 28.5s");
+        check(LrcParser.findActiveIndex(lines, 5000) == -1, "before first line");
+        check(LrcParser.findActiveIndex(lines, 14000) == 0, "first line active");
+        check(LrcParser.findActiveIndex(lines, 25000) == 1, "second line active");
+        check(LrcParser.findActiveIndex(lines, 40000) == 2, "last line active");
     }
 }

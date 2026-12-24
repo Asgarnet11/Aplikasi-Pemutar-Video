@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.DialogInterface;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.media.audiofx.Equalizer;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -13,21 +18,28 @@ import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.an.music.R;
 import com.an.music.data.ArtworkLoader;
+import com.an.music.data.LyricsClient;
 import com.an.music.data.MusicDbHelper;
 import com.an.music.model.PlaybackState;
 import com.an.music.model.Playlist;
 import com.an.music.model.Track;
 import com.an.music.playback.PlaybackService;
+import com.an.music.util.LrcParser;
 import com.an.music.util.UrlValidator;
 
 import java.util.ArrayList;
@@ -224,6 +236,11 @@ public final class Dialogs {
         opts.add("Putar Berikutnya (Play Next)");
         opts.add("Tambahkan ke Antrean");
         opts.add("Tambahkan ke Playlist");
+        if (service != null) {
+            opts.add("Lirik Lagu");
+            opts.add("Equalizer & Bass Boost");
+            opts.add(service.getSleepRemainingMs() > 0 ? "Sleep Timer (Aktif — Ubah)" : "Sleep Timer");
+        }
         final boolean canRemoveFromPl = (contextPlaylist != null && !contextPlaylist.isSystem());
         if (canRemoveFromPl) opts.add("Hapus dari Playlist Ini");
         if (Track.SOURCE_CUSTOM_URL.equals(track.sourceType)) opts.add("Hapus Stream URL");
@@ -253,6 +270,12 @@ public final class Dialogs {
                             }
                         } else if (chosen.startsWith("Tambahkan ke Playlist")) {
                             showPickPlaylistDialog(activity, track);
+                        } else if (chosen.equals("Lirik Lagu")) {
+                            showLyricsDialog(activity, track, service);
+                        } else if (chosen.equals("Equalizer & Bass Boost")) {
+                            showAudioFxDialog(activity, service);
+                        } else if (chosen.startsWith("Sleep Timer")) {
+                            showSleepTimerDialog(activity, service);
                         } else if (chosen.startsWith("Hapus dari Playlist")) {
                             db.removeTrackFromPlaylist(contextPlaylist.id, track.id);
                             if (onChanged != null) onChanged.onDone();
@@ -305,9 +328,34 @@ public final class Dialogs {
                 TextView tvT = row.findViewById(R.id.queueTitle);
                 TextView tvS = row.findViewById(R.id.queueSub);
                 ImageButton rm = row.findViewById(R.id.queueRemoveBtn);
+                TextView btnUp = row.findViewById(R.id.queueUpBtn);
+                TextView btnDown = row.findViewById(R.id.queueDownBtn);
                 ArtworkLoader.loadTrackCover(c, t, 120);
                 tvT.setText(t.title);
                 tvS.setText(t.artist + (t.hasVideo() ? " · VIDEO" : ""));
+
+                btnUp.setAlpha(position == 0 ? 0.25f : 1f);
+                btnDown.setAlpha(position == nextTracks.size() - 1 ? 0.25f : 1f);
+                btnUp.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (position > 0) {
+                            service.moveQueueItem(qIdx, realIndices.get(position - 1));
+                            refreshQueue(service, nowCover, nowTitle, nowSub, nextLabel, realIndices, nextTracks);
+                            notifyDataSetChanged();
+                        }
+                    }
+                });
+                btnDown.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (position + 1 < nextTracks.size()) {
+                            service.moveQueueItem(qIdx, realIndices.get(position + 1));
+                            refreshQueue(service, nowCover, nowTitle, nowSub, nextLabel, realIndices, nextTracks);
+                            notifyDataSetChanged();
+                        }
+                    }
+                });
                 row.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -365,5 +413,293 @@ public final class Dialogs {
             nextTracks.add(st.queue.get(i));
         }
         nextLabel.setText("Up Next (" + nextTracks.size() + ")");
+    }
+
+    public static void showSleepTimerDialog(final Activity activity, final PlaybackService service) {
+        if (service == null) return;
+        final int[] mins = {5, 15, 30, 45, 60, 0};
+        String[] labels = {"5 menit", "15 menit", "30 menit", "45 menit", "60 menit", "Matikan Timer"};
+        new AlertDialog.Builder(activity)
+                .setTitle("Sleep Timer")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        int m = mins[which];
+                        service.setSleepTimerMinutes(m);
+                        if (m == 0) {
+                            Toast.makeText(activity, "Sleep timer dimatikan", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(activity, "Musik akan dijeda dalam " + m + " menit", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    public static void showAudioFxDialog(final Activity activity, final PlaybackService service) {
+        if (service == null) return;
+        final Dialog dialog = new Dialog(activity, R.style.DarkDialog);
+        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_audio_fx, null);
+        dialog.setContentView(view);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+
+        Switch eqSwitch = view.findViewById(R.id.eqSwitch);
+        final LinearLayout presetsRow = view.findViewById(R.id.eqPresetsRow);
+        final LinearLayout bandsContainer = view.findViewById(R.id.eqBandsContainer);
+        final SeekBar bassSeek = view.findViewById(R.id.bassSeekBar);
+        final TextView bassLabel = view.findViewById(R.id.bassValueLabel);
+
+        eqSwitch.setChecked(service.isEqEnabled());
+        eqSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                service.setEqEnabled(isChecked);
+            }
+        });
+
+        int initialBass = service.getBassBoostStrength();
+        bassSeek.setProgress(initialBass);
+        bassLabel.setText((initialBass / 10) + "%");
+        bassSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                bassLabel.setText((progress / 10) + "%");
+                if (fromUser) service.setBassBoostStrength(progress);
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
+
+        final Equalizer eq = service.getEqualizer();
+        if (eq == null) {
+            TextView note = new TextView(activity);
+            note.setText("Putar satu lagu terlebih dahulu agar Equalizer perangkat aktif.");
+            note.setTextColor(Color.parseColor("#BFA8AE"));
+            note.setTextSize(12);
+            bandsContainer.addView(note);
+        } else {
+            final short[] range = eq.getBandLevelRange();
+            final short minMb = range[0];
+            final short maxMb = range[1];
+            final int bandCount = Math.min(5, eq.getNumberOfBands());
+            final SeekBar[] sliders = new SeekBar[bandCount];
+
+            for (short b = 0; b < bandCount; b++) {
+                final short band = b;
+                LinearLayout row = new LinearLayout(activity);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(0, 8, 0, 8);
+
+                TextView freq = new TextView(activity);
+                int hz = eq.getCenterFreq(band) / 1000;
+                freq.setText(hz >= 1000 ? (hz / 1000) + "kHz" : hz + "Hz");
+                freq.setTextColor(Color.parseColor("#BFA8AE"));
+                freq.setTextSize(11);
+                freq.setWidth((int) (54 * activity.getResources().getDisplayMetrics().density));
+                row.addView(freq);
+
+                SeekBar sb = new SeekBar(activity);
+                sb.setMax(maxMb - minMb);
+                sb.setProgress(eq.getBandLevel(band) - minMb);
+                sb.setProgressDrawable(activity.getDrawable(R.drawable.seekbar_spotify));
+                sb.setThumb(activity.getDrawable(R.drawable.seekbar_thumb_spotify));
+                sb.setSplitTrack(false);
+                sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                    @Override
+                    public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                        if (fromUser) service.setEqBandLevel(band, (short) (minMb + progress));
+                    }
+                    @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+                    @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+                });
+                sliders[b] = sb;
+                row.addView(sb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                bandsContainer.addView(row);
+            }
+
+            final String[] presetNames = {"Flat", "Bass", "Pop", "Rock", "Vocal"};
+            final int[][] presetDb = {
+                    {0, 0, 0, 0, 0},
+                    {6, 4, 0, -1, 1},
+                    {1, 3, 4, 2, 0},
+                    {5, 2, -1, 3, 5},
+                    {-2, 1, 4, 3, -1}
+            };
+            for (int p = 0; p < presetNames.length; p++) {
+                final int idx = p;
+                TextView chip = new TextView(activity);
+                chip.setText(presetNames[p]);
+                chip.setTextSize(12);
+                chip.setTypeface(null, Typeface.BOLD);
+                chip.setTextColor(Color.parseColor("#FBF3EF"));
+                chip.setBackgroundResource(R.drawable.bg_chip_inactive);
+                float d = activity.getResources().getDisplayMetrics().density;
+                chip.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.rightMargin = (int) (8 * d);
+                chip.setLayoutParams(lp);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        service.setEqEnabled(true);
+                        for (int b = 0; b < bandCount; b++) {
+                            int level = Math.max(minMb, Math.min(maxMb, presetDb[idx][b] * 100));
+                            service.setEqBandLevel((short) b, (short) level);
+                            sliders[b].setProgress(level - minMb);
+                        }
+                        Toast.makeText(activity, "Preset EQ: " + presetNames[idx], Toast.LENGTH_SHORT).show();
+                    }
+                });
+                presetsRow.addView(chip);
+            }
+        }
+        dialog.show();
+    }
+
+    public static void showLyricsDialog(final Activity activity, final Track track, final PlaybackService service) {
+        if (track == null) return;
+        final Dialog dialog = new Dialog(activity, R.style.DarkDialog);
+        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_lyrics, null);
+        dialog.setContentView(view);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+
+        TextView subtitle = view.findViewById(R.id.lyricsSubtitle);
+        final TextView badge = view.findViewById(R.id.lyricsBadge);
+        final LinearLayout container = view.findViewById(R.id.lyricsContainer);
+        final ScrollView scroll = view.findViewById(R.id.lyricsScroll);
+        final TextView status = view.findViewById(R.id.lyricsStatus);
+        TextView btnEdit = view.findViewById(R.id.btnEditLyrics);
+
+        subtitle.setText(track.title + " · " + track.artist);
+        TextView loading = new TextView(activity);
+        loading.setText("Mencari lirik di LRCLIB...");
+        loading.setTextColor(Color.parseColor("#BFA8AE"));
+        loading.setTextSize(14);
+        container.addView(loading);
+
+        final Handler tickHandler = new Handler(Looper.getMainLooper());
+        final List<LrcParser.LrcLine> syncedLines = new ArrayList<>();
+        final List<TextView> lineViews = new ArrayList<>();
+        final int[] lastActive = {-2};
+
+        final Runnable syncTick = new Runnable() {
+            @Override
+            public void run() {
+                if (!dialog.isShowing() || service == null || syncedLines.isEmpty()) return;
+                int pos = service.getPlaybackState().positionMs;
+                int active = LrcParser.findActiveIndex(syncedLines, pos);
+                if (active != lastActive[0]) {
+                    lastActive[0] = active;
+                    for (int i = 0; i < lineViews.size(); i++) {
+                        TextView tv = lineViews.get(i);
+                        if (i == active) {
+                            tv.setTextColor(Color.parseColor("#F5D2BE"));
+                            tv.setTypeface(null, Typeface.BOLD);
+                            tv.setTextSize(17);
+                            final int scrollY = Math.max(0, tv.getTop() - scroll.getHeight() / 3);
+                            scroll.smoothScrollTo(0, scrollY);
+                        } else {
+                            tv.setTextColor(Color.parseColor(i < active ? "#8A7379" : "#BFA8AE"));
+                            tv.setTypeface(null, Typeface.NORMAL);
+                            tv.setTextSize(15);
+                        }
+                    }
+                }
+                tickHandler.postDelayed(this, 350);
+            }
+        };
+
+        LyricsClient.fetchAsync(activity, track, new LyricsClient.Callback() {
+            @Override
+            public void onResult(LyricsClient.LyricsResult result) {
+                if (!dialog.isShowing()) return;
+                container.removeAllViews();
+                syncedLines.clear();
+                lineViews.clear();
+
+                if (result.hasSynced()) {
+                    badge.setVisibility(View.VISIBLE);
+                    syncedLines.addAll(LrcParser.parse(result.syncedLrc));
+                    for (LrcParser.LrcLine line : syncedLines) {
+                        TextView tv = new TextView(activity);
+                        tv.setText(line.text);
+                        tv.setTextColor(Color.parseColor("#BFA8AE"));
+                        tv.setTextSize(15);
+                        tv.setPadding(0, 10, 0, 10);
+                        final int jumpMs = line.timeMs;
+                        tv.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (service != null) service.seekTo(jumpMs);
+                            }
+                        });
+                        container.addView(tv);
+                        lineViews.add(tv);
+                    }
+                    status.setText(result.fromCache ? "Lirik tersinkron (cache offline)" : "Lirik tersinkron · LRCLIB (ketuk baris untuk loncat)");
+                    tickHandler.post(syncTick);
+                } else if (result.hasAny()) {
+                    badge.setVisibility(View.GONE);
+                    TextView tv = new TextView(activity);
+                    tv.setText(result.plainLyrics);
+                    tv.setTextColor(Color.parseColor("#FBF3EF"));
+                    tv.setTextSize(15);
+                    tv.setLineSpacing(8, 1.25f);
+                    container.addView(tv);
+                    status.setText(result.fromCache ? "Lirik tersimpan lokal" : "Lirik · LRCLIB");
+                } else {
+                    badge.setVisibility(View.GONE);
+                    TextView tv = new TextView(activity);
+                    tv.setText("Lirik belum ditemukan untuk lagu ini.\n\nTekan tombol 'Edit' di kanan atas untuk menempel lirik sendiri secara offline.");
+                    tv.setTextColor(Color.parseColor("#BFA8AE"));
+                    tv.setTextSize(14);
+                    tv.setLineSpacing(6, 1.2f);
+                    container.addView(tv);
+                    status.setText("Offline / tidak tersedia di LRCLIB");
+                }
+            }
+        });
+
+        btnEdit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final EditText et = new EditText(activity);
+                et.setHint("Tempel lirik lagu di sini...");
+                et.setTextColor(Color.WHITE);
+                et.setMinLines(6);
+                et.setGravity(Gravity.TOP | Gravity.START);
+                new AlertDialog.Builder(activity)
+                        .setTitle("Edit Lirik Manual")
+                        .setView(et)
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int which) {
+                                LyricsClient.saveManualLyrics(activity, track, et.getText().toString());
+                                dialog.dismiss();
+                                showLyricsDialog(activity, track, service);
+                            }
+                        })
+                        .show();
+            }
+        });
+
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                tickHandler.removeCallbacks(syncTick);
+            }
+        });
+        dialog.show();
     }
 }

@@ -204,6 +204,28 @@ public class QueueManager {
         return true;
     }
 
+    public boolean moveItem(int fromIndex, int toIndex) {
+        if (fromIndex < 0 || fromIndex >= activeQueue.size()
+                || toIndex < 0 || toIndex >= activeQueue.size()
+                || fromIndex == toIndex) {
+            return false;
+        }
+        Track item = activeQueue.remove(fromIndex);
+        activeQueue.add(toIndex, item);
+        if (currentIndex == fromIndex) {
+            currentIndex = toIndex;
+        } else if (fromIndex < currentIndex && toIndex >= currentIndex) {
+            currentIndex--;
+        } else if (fromIndex > currentIndex && toIndex <= currentIndex) {
+            currentIndex++;
+        }
+        if (!shuffleEnabled) {
+            originalQueue.clear();
+            originalQueue.addAll(activeQueue);
+        }
+        return true;
+    }
+
     public void updateTrackMeta(Track updated) {
         if (updated == null) return;
         for (int i = 0; i < activeQueue.size(); i++) {

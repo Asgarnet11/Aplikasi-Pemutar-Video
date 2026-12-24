@@ -50,6 +50,8 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
     private TextView timePos;
     private TextView timeDur;
     private TextView modeHint;
+    private TextView btnEq;
+    private TextView btnTimer;
 
     private ImageButton btnLike;
     private ImageButton btnShuffle;
@@ -91,6 +93,8 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         timePos = findViewById(R.id.npTimePos);
         timeDur = findViewById(R.id.npTimeDur);
         modeHint = findViewById(R.id.npModeHint);
+        btnEq = findViewById(R.id.npBtnEq);
+        btnTimer = findViewById(R.id.npBtnTimer);
 
         btnLike = findViewById(R.id.npBtnLike);
         btnShuffle = findViewById(R.id.npBtnShuffle);
@@ -201,6 +205,27 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
             @Override
             public void onClick(View v) {
                 Dialogs.showQueueSheet(NowPlayingActivity.this, playbackService);
+            }
+        });
+
+        findViewById(R.id.npBtnLyrics).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showLyricsDialog(NowPlayingActivity.this, activeTrack, playbackService);
+            }
+        });
+
+        btnEq.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showAudioFxDialog(NowPlayingActivity.this, playbackService);
+            }
+        });
+
+        btnTimer.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Dialogs.showSleepTimerDialog(NowPlayingActivity.this, playbackService);
             }
         });
 
@@ -315,7 +340,22 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
             ArtworkLoader.loadTrackCover(coverArt, activeTrack, 512);
         }
 
+        if (btnEq != null) {
+            btnEq.setTextColor(state.eqEnabled ? Color.parseColor("#F5D2BE") : Color.parseColor("#BFA8AE"));
+        }
+        updateTimerLabel(state.sleepRemainingMs);
         onProgressChanged(state.positionMs, state.durationMs);
+    }
+
+    private void updateTimerLabel(long remainingMs) {
+        if (btnTimer == null) return;
+        if (remainingMs > 0L) {
+            btnTimer.setText("☾ " + TimeUtils.format((int) Math.min(remainingMs, Integer.MAX_VALUE)));
+            btnTimer.setTextColor(Color.parseColor("#F5D2BE"));
+        } else {
+            btnTimer.setText("☾  Timer");
+            btnTimer.setTextColor(Color.parseColor("#BFA8AE"));
+        }
     }
 
     @Override
@@ -327,6 +367,9 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
                 timeDur.setText(TimeUtils.format(durationMs));
             }
             timePos.setText(TimeUtils.format(positionMs));
+        }
+        if (playbackService != null) {
+            updateTimerLabel(playbackService.getSleepRemainingMs());
         }
     }
 

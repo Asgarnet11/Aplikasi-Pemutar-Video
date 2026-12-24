@@ -5,13 +5,17 @@
     android:background="@color/bg_base"
     android:orientation="vertical">
 
-    <ScrollView
-        android:id="@+id/homeScroll"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true"
-        android:scrollbars="none">
+        android:layout_weight="1">
+
+        <ScrollView
+            android:id="@+id/homeScroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/homeTopContent"
@@ -137,35 +141,34 @@
                 </LinearLayout>
             </FrameLayout>
 
-            <!-- Carousel Dots -->
+            <!-- Carousel Dots (interactive) -->
             <LinearLayout
+                android:id="@+id/homeHeroDots"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginBottom="20dp"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:padding="4dp">
 
                 <View
+                    android:id="@+id/heroDot0"
                     android:layout_width="16dp"
                     android:layout_height="5dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_chip_active" />
 
                 <View
-                    android:layout_width="5dp"
+                    android:id="@+id/heroDot1"
+                    android:layout_width="6dp"
                     android:layout_height="5dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_badge_offline" />
 
                 <View
-                    android:layout_width="5dp"
-                    android:layout_height="5dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_badge_offline" />
-
-                <View
-                    android:layout_width="5dp"
+                    android:id="@+id/heroDot2"
+                    android:layout_width="6dp"
                     android:layout_height="5dp"
                     android:background="@drawable/bg_badge_offline" />
             </LinearLayout>
@@ -286,7 +289,17 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </LinearLayout>
-    </ScrollView>
+        </ScrollView>
+
+        <!-- Status bar scrim so scrolled text never clashes with clock/battery -->
+        <View
+            android:id="@+id/homeStatusScrim"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_gravity="top"
+            android:clickable="false"
+            android:focusable="false" />
+    </FrameLayout>
 
     <include layout="@layout/view_mini_player" />
     <include layout="@layout/view_bottom_nav" />

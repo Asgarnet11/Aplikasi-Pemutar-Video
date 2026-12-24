@@ -15,6 +15,9 @@ public class PlaybackState {
     public int repeatMode;
     public int positionMs;
     public int durationMs;
+    public long sleepRemainingMs;
+    public boolean eqEnabled;
+    public int bassBoostStrength;
 
     public PlaybackState copy() {
         PlaybackState c = new PlaybackState();
@@ -29,6 +32,9 @@ public class PlaybackState {
         c.repeatMode = this.repeatMode;
         c.positionMs = this.positionMs;
         c.durationMs = this.durationMs;
+        c.sleepRemainingMs = this.sleepRemainingMs;
+        c.eqEnabled = this.eqEnabled;
+        c.bassBoostStrength = this.bassBoostStrength;
         return c;
     }
 }
