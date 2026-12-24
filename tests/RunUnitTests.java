@@ -1,6 +1,7 @@
 import com.an.music.model.Track;
 import com.an.music.playback.QueueManager;
 import com.an.music.util.LrcParser;
+import com.an.music.util.LyricsQueryCleaner;
 import com.an.music.util.TimeUtils;
 import com.an.music.util.UrlValidator;
 
@@ -18,6 +19,7 @@ public class RunUnitTests {
         testQueuePlayNextAddRemove();
         testQueueMoveItem();
         testLrcParser();
+        testLyricsQueryCleaner();
         System.out.println("ALL UNIT TESTS PASSED");
     }
 
@@ -138,5 +140,41 @@ public class RunUnitTests {
         check(LrcParser.findActiveIndex(lines, 14000) == 0, "first line active");
         check(LrcParser.findActiveIndex(lines, 25000) == 1, "second line active");
         check(LrcParser.findActiveIndex(lines, 40000) == 2, "last line active");
+    }
+
+    private static void testLyricsQueryCleaner() {
+        LyricsQueryCleaner.ParsedQuery q1 = LyricsQueryCleaner.parse(
+                "@Dikri_Bn", "For Revenge - Serana (Official Video)");
+        check("For Revenge".equals(q1.artist), "q1 artist: " + q1.artist);
+        check("Serana".equals(q1.title), "q1 title: " + q1.title);
+
+        LyricsQueryCleaner.ParsedQuery q2 = LyricsQueryCleaner.parse(
+                "Ezha", "For Revenge X Stereo Wall - Jakarta Hari Ini (Official Music Video)");
+        check("For Revenge".equals(q2.artist), "q2 artist: " + q2.artist);
+        check("Jakarta Hari Ini".equals(q2.title), "q2 title: " + q2.title);
+
+        LyricsQueryCleaner.ParsedQuery q3 = LyricsQueryCleaner.parse(
+                "Rhukka", "Avenged Sevenfold - Shepherd of Fire (Instrumental) (128kbit_AAC)");
+        check(q3.likelyInstrumental, "q3 instrumental");
+        check("Avenged Sevenfold".equals(q3.artist), "q3 artist: " + q3.artist);
+        check("Shepherd of Fire".equals(q3.title), "q3 title: " + q3.title);
+
+        LyricsQueryCleaner.ParsedQuery q4 = LyricsQueryCleaner.parse(
+                "Draco Malzer", "Avenged_sevenfold_Warmness_on_the_soul_LYRICS(128k)");
+        check(q4.title.toLowerCase().contains("warmness on the soul"), "q4 title: " + q4.title);
+
+        LyricsQueryCleaner.ParsedQuery q5 = LyricsQueryCleaner.parse(
+                "buyung", "X2Download.com - For Revenge Feat. Fiersa Besari - Ada Selamanya");
+        check("For Revenge".equals(q5.artist), "q5 artist: " + q5.artist);
+        check("Ada Selamanya".equals(q5.title), "q5 title: " + q5.title);
+
+        LyricsQueryCleaner.ParsedQuery q6 = LyricsQueryCleaner.parse(
+                "WERWER", "Dewa-19-Selalu-Terdepan-yamaha ebjKG3Tpkxk");
+        check(q6.title.equals("Dewa 19 Selalu Terdepan yamaha"), "q6 title: " + q6.title);
+
+        LyricsQueryCleaner.ParsedQuery q7 = LyricsQueryCleaner.parse(
+                "BONNIE X CLYDE", "Justin Bieber - One Less Lonely Girl (BONNIE X CLYDE Remix)");
+        check("Justin Bieber".equals(q7.artist), "q7 artist: " + q7.artist);
+        check("One Less Lonely Girl".equals(q7.title), "q7 title: " + q7.title);
     }
 }

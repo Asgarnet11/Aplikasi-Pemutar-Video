@@ -590,82 +590,194 @@ public final class Dialogs {
         dialog.show();
     }
 
-    public static void showLyricsDialog(final Activity activity, final Track track, final PlaybackService service) {
-        if (track == null) return;
+    public static void showLyricsDialog(final Activity activity, final Track initialTrack, final PlaybackService service) {
+        if (initialTrack == null) return;
         final Dialog dialog = new Dialog(activity, R.style.DarkDialog);
         View view = LayoutInflater.from(activity).inflate(R.layout.dialog_lyrics, null);
         dialog.setContentView(view);
         Window w = dialog.getWindow();
         if (w != null) {
             w.setGravity(Gravity.BOTTOM);
-            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
         }
 
-        TextView subtitle = view.findViewById(R.id.lyricsSubtitle);
+        final View lyricsRoot = view.findViewById(R.id.lyricsRoot);
+        final ImageView coverThumb = view.findViewById(R.id.lyricsCoverThumb);
+        final TextView titleView = view.findViewById(R.id.lyricsTrackTitle);
+        final TextView subtitle = view.findViewById(R.id.lyricsSubtitle);
         final TextView badge = view.findViewById(R.id.lyricsBadge);
         final LinearLayout container = view.findViewById(R.id.lyricsContainer);
         final ScrollView scroll = view.findViewById(R.id.lyricsScroll);
         final TextView status = view.findViewById(R.id.lyricsStatus);
+        final View searchPanel = view.findViewById(R.id.lyricsSearchPanel);
+        final EditText searchInput = view.findViewById(R.id.lyricsSearchInput);
+        final TextView searchGo = view.findViewById(R.id.lyricsSearchGo);
+        final LinearLayout searchResults = view.findViewById(R.id.lyricsSearchResults);
+        ImageButton btnSearch = view.findViewById(R.id.btnSearchLyrics);
         TextView btnEdit = view.findViewById(R.id.btnEditLyrics);
+        ImageButton btnClose = view.findViewById(R.id.btnCloseLyrics);
 
-        subtitle.setText(track.title + " · " + track.artist);
-        TextView loading = new TextView(activity);
-        loading.setText("Mencari lirik di LRCLIB...");
-        loading.setTextColor(Color.parseColor("#BFA8AE"));
-        loading.setTextSize(14);
-        container.addView(loading);
+        final SeekBar lyricsSeek = view.findViewById(R.id.lyricsSeekBar);
+        final TextView timePos = view.findViewById(R.id.lyricsTimePos);
+        final TextView timeDur = view.findViewById(R.id.lyricsTimeDur);
+        final ImageButton btnPrev = view.findViewById(R.id.lyricsBtnPrev);
+        final ImageButton btnPlayPause = view.findViewById(R.id.lyricsBtnPlayPause);
+        final ImageButton btnNext = view.findViewById(R.id.lyricsBtnNext);
 
+        GlassMotion.applyPressSpring(btnSearch);
+        GlassMotion.applyPressSpring(btnClose);
+        GlassMotion.applyPressSpring(btnPrev);
+        GlassMotion.applyPressSpring(btnPlayPause);
+        GlassMotion.applyPressSpring(btnNext);
+        GlassMotion.applyPressSpring(searchGo);
+
+        final float d = activity.getResources().getDisplayMetrics().density;
         final Handler tickHandler = new Handler(Looper.getMainLooper());
         final List<LrcParser.LrcLine> syncedLines = new ArrayList<>();
         final List<TextView> lineViews = new ArrayList<>();
         final int[] lastActive = {-2};
+        final Track[] activeTrackRef = {initialTrack};
+        final long[] loadedTrackId = {-9999L};
+        final boolean[] isSeeking = {false};
 
-        final Runnable syncTick = new Runnable() {
+        final Runnable[] loadForCurrentHolder = new Runnable[1];
+        final LyricsClient.LyricsResult[] lastResultHolder = {null};
+
+        final android.view.View.OnClickListener toggleSearchClick = new View.OnClickListener() {
             @Override
-            public void run() {
-                if (!dialog.isShowing() || service == null || syncedLines.isEmpty()) return;
-                int pos = service.getPlaybackState().positionMs;
-                int active = LrcParser.findActiveIndex(syncedLines, pos);
-                if (active != lastActive[0]) {
-                    lastActive[0] = active;
-                    for (int i = 0; i < lineViews.size(); i++) {
-                        TextView tv = lineViews.get(i);
-                        if (i == active) {
-                            tv.setTextColor(Color.parseColor("#F5D2BE"));
-                            tv.setTypeface(null, Typeface.BOLD);
-                            tv.setTextSize(17);
-                            tv.animate().alpha(1f).scaleX(1.03f).scaleY(1.03f).setDuration(240).start();
-                            final int scrollY = Math.max(0, tv.getTop() - scroll.getHeight() / 3);
-                            scroll.smoothScrollTo(0, scrollY);
-                        } else {
-                            tv.setTextColor(Color.parseColor(i < active ? "#8A7379" : "#BFA8AE"));
-                            tv.setTypeface(null, Typeface.NORMAL);
-                            tv.setTextSize(15);
-                            tv.animate().alpha(i < active ? 0.45f : 0.68f).scaleX(1f).scaleY(1f).setDuration(200).start();
-                        }
-                    }
+            public void onClick(View v) {
+                boolean show = searchPanel.getVisibility() != View.VISIBLE;
+                searchPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+                if (show) {
+                    com.an.music.util.LyricsQueryCleaner.ParsedQuery pq =
+                            com.an.music.util.LyricsQueryCleaner.parse(activeTrackRef[0].artist, activeTrackRef[0].title);
+                    searchInput.setText(pq.combinedQuery);
+                    searchInput.setSelection(0);
                 }
-                tickHandler.postDelayed(this, 350);
             }
         };
+        btnSearch.setOnClickListener(toggleSearchClick);
+        btnClose.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dialog.dismiss(); }
+        });
 
-        LyricsClient.fetchAsync(activity, track, new LyricsClient.Callback() {
+        final Runnable doInlineSearch = new Runnable() {
             @Override
-            public void onResult(LyricsClient.LyricsResult result) {
-                if (!dialog.isShowing()) return;
+            public void run() {
+                String q = searchInput.getText().toString().trim();
+                if (q.isEmpty()) return;
+                searchResults.removeAllViews();
+                TextView info = new TextView(activity);
+                info.setText("Mencari di LRCLIB...");
+                info.setTextColor(Color.parseColor("#CCFFFFFF"));
+                info.setTextSize(12);
+                info.setPadding(6, 6, 6, 6);
+                searchResults.addView(info);
+
+                LyricsClient.searchOptionsAsync(q, new LyricsClient.SearchCallback() {
+                    @Override
+                    public void onResults(List<LyricsClient.LyricsCandidate> candidates) {
+                        if (!dialog.isShowing()) return;
+                        searchResults.removeAllViews();
+                        if (candidates.isEmpty()) {
+                            TextView none = new TextView(activity);
+                            none.setText("Tidak ada hasil cocok — coba kata kunci lebih singkat.");
+                            none.setTextColor(Color.parseColor("#CCFFFFFF"));
+                            none.setTextSize(12);
+                            none.setPadding(6, 6, 6, 6);
+                            searchResults.addView(none);
+                            return;
+                        }
+                        int showCount = Math.min(5, candidates.size());
+                        for (int i = 0; i < showCount; i++) {
+                            final LyricsClient.LyricsCandidate c = candidates.get(i);
+                            LinearLayout row = new LinearLayout(activity);
+                            row.setOrientation(LinearLayout.HORIZONTAL);
+                            row.setGravity(Gravity.CENTER_VERTICAL);
+                            row.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+                            row.setBackgroundResource(R.drawable.bg_card);
+                            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                            rlp.bottomMargin = (int) (6 * d);
+                            row.setLayoutParams(rlp);
+
+                            LinearLayout col = new LinearLayout(activity);
+                            col.setOrientation(LinearLayout.VERTICAL);
+                            TextView ct = new TextView(activity);
+                            ct.setText(c.trackName);
+                            ct.setTextColor(Color.WHITE);
+                            ct.setTextSize(13);
+                            ct.setTypeface(null, Typeface.BOLD);
+                            ct.setMaxLines(1);
+                            ct.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                            TextView cs = new TextView(activity);
+                            cs.setText(c.artistName + (c.durationSec > 0 ? " · " + com.an.music.util.TimeUtils.format(c.durationSec * 1000) : ""));
+                            cs.setTextColor(Color.parseColor("#CCFFFFFF"));
+                            cs.setTextSize(11);
+                            cs.setMaxLines(1);
+                            cs.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                            col.addView(ct);
+                            col.addView(cs);
+                            row.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                            TextView tag = new TextView(activity);
+                            tag.setText(c.hasSynced() ? "SYNC" : "TEXT");
+                            tag.setTextSize(9);
+                            tag.setTypeface(null, Typeface.BOLD);
+                            tag.setTextColor(c.hasSynced() ? Color.parseColor("#F5D2BE") : Color.parseColor("#BFA8AE"));
+                            tag.setBackgroundResource(R.drawable.bg_overlay_tag);
+                            tag.setPadding((int) (6 * d), (int) (2 * d), (int) (6 * d), (int) (2 * d));
+                            row.addView(tag);
+
+                            row.setOnClickListener(new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    LyricsClient.saveSelectedCandidate(activity, activeTrackRef[0], c);
+                                    searchPanel.setVisibility(View.GONE);
+                                    loadedTrackId[0] = -9999L;
+                                    if (loadForCurrentHolder[0] != null) loadForCurrentHolder[0].run();
+                                    Toast.makeText(activity, "Lirik disimpan: " + c.trackName, Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                            searchResults.addView(row);
+                        }
+                    }
+                });
+            }
+        };
+        searchGo.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { doInlineSearch.run(); }
+        });
+        searchInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                doInlineSearch.run();
+                return true;
+            }
+        });
+
+        final Runnable applyResult = new Runnable() {
+            @Override
+            public void run() {
+                LyricsClient.LyricsResult result = lastResultHolder[0];
+                if (result == null || !dialog.isShowing()) return;
                 container.removeAllViews();
                 syncedLines.clear();
                 lineViews.clear();
+                lastActive[0] = -2;
 
                 if (result.hasSynced()) {
                     badge.setVisibility(View.VISIBLE);
+                    badge.setText("SYNC");
                     syncedLines.addAll(LrcParser.parse(result.syncedLrc));
                     for (LrcParser.LrcLine line : syncedLines) {
                         TextView tv = new TextView(activity);
                         tv.setText(line.text);
-                        tv.setTextColor(Color.parseColor("#BFA8AE"));
-                        tv.setTextSize(15);
-                        tv.setPadding(0, 10, 0, 10);
+                        tv.setTextColor(0xB8FFFFFF);
+                        tv.setTextSize(19);
+                        tv.setTypeface(null, Typeface.BOLD);
+                        tv.setLineSpacing(4 * d, 1.15f);
+                        tv.setPadding(0, (int) (12 * d), (int) (10 * d), (int) (12 * d));
                         tv.setPivotX(0f);
                         final int jumpMs = line.timeMs;
                         tv.setOnClickListener(new View.OnClickListener() {
@@ -677,29 +789,184 @@ public final class Dialogs {
                         container.addView(tv);
                         lineViews.add(tv);
                     }
-                    status.setText(result.fromCache ? "Lirik tersinkron (cache offline)" : "Lirik tersinkron · LRCLIB (ketuk baris untuk loncat)");
-                    tickHandler.post(syncTick);
+                    String src = result.sourceLabel.isEmpty() ? "LRCLIB" : result.sourceLabel;
+                    status.setText((result.fromCache ? "Offline cache · " : "") + src + " · ketuk baris untuk loncat");
                 } else if (result.hasAny()) {
-                    badge.setVisibility(View.GONE);
+                    badge.setVisibility(View.VISIBLE);
+                    badge.setText("PLAIN");
+                    String[] rows = result.plainLyrics.split("\\r?\\n");
+                    for (String rowText : rows) {
+                        TextView tv = new TextView(activity);
+                        tv.setText(rowText.trim().isEmpty() ? " " : rowText);
+                        tv.setTextColor(0xF2FBF3EF);
+                        tv.setTextSize(20);
+                        tv.setTypeface(null, Typeface.BOLD);
+                        tv.setLineSpacing(6 * d, 1.25f);
+                        tv.setPadding(0, (int) (6 * d), (int) (6 * d), (int) (6 * d));
+                        container.addView(tv);
+                    }
+                    String src = result.sourceLabel.isEmpty() ? "LRCLIB" : result.sourceLabel;
+                    status.setText((result.fromCache ? "Offline cache · " : "") + src + " · lirik teks penuh");
+                } else if (result.instrumental) {
+                    badge.setVisibility(View.VISIBLE);
+                    badge.setText("INSTRUMENTAL");
                     TextView tv = new TextView(activity);
-                    tv.setText(result.plainLyrics);
-                    tv.setTextColor(Color.parseColor("#FBF3EF"));
-                    tv.setTextSize(15);
-                    tv.setLineSpacing(8, 1.25f);
+                    tv.setText("♪\n\nTrack instrumental.\nNikmati alunan musiknya.");
+                    tv.setTextColor(Color.parseColor("#E6FFFFFF"));
+                    tv.setTextSize(22);
+                    tv.setTypeface(null, Typeface.BOLD);
+                    tv.setGravity(Gravity.CENTER);
+                    tv.setPadding(0, (int) (48 * d), 0, (int) (24 * d));
                     container.addView(tv);
-                    status.setText(result.fromCache ? "Lirik tersimpan lokal" : "Lirik · LRCLIB");
+
+                    TextView pick = new TextView(activity);
+                    pick.setText("Tetap cari lirik manual →");
+                    pick.setTextColor(Color.parseColor("#F5D2BE"));
+                    pick.setTextSize(14);
+                    pick.setTypeface(null, Typeface.BOLD);
+                    pick.setGravity(Gravity.CENTER);
+                    pick.setPadding(0, (int) (12 * d), 0, (int) (12 * d));
+                    pick.setOnClickListener(toggleSearchClick);
+                    container.addView(pick);
+                    status.setText("Terdeteksi instrumental");
                 } else {
                     badge.setVisibility(View.GONE);
                     TextView tv = new TextView(activity);
-                    tv.setText("Lirik belum ditemukan untuk lagu ini.\n\nTekan tombol 'Edit' di kanan atas untuk menempel lirik sendiri secara offline.");
-                    tv.setTextColor(Color.parseColor("#BFA8AE"));
-                    tv.setTextSize(14);
-                    tv.setLineSpacing(6, 1.2f);
+                    tv.setText("Lirik otomatis belum cocok untuk judul ini.\n\nKetuk tombol di bawah untuk mencari langsung dari katalog LRCLIB atau tempel lirik sendiri.");
+                    tv.setTextColor(0xE0FFFFFF);
+                    tv.setTextSize(18);
+                    tv.setTypeface(null, Typeface.BOLD);
+                    tv.setLineSpacing(6 * d, 1.25f);
+                    tv.setPadding(0, (int) (20 * d), 0, (int) (20 * d));
                     container.addView(tv);
-                    status.setText("Offline / tidak tersedia di LRCLIB");
+
+                    TextView searchBtn = new TextView(activity);
+                    searchBtn.setText("Cari Lirik di LRCLIB");
+                    searchBtn.setTextColor(Color.parseColor("#1A1015"));
+                    searchBtn.setTextSize(13);
+                    searchBtn.setTypeface(null, Typeface.BOLD);
+                    searchBtn.setGravity(Gravity.CENTER);
+                    searchBtn.setBackgroundResource(R.drawable.bg_chip_active);
+                    searchBtn.setPadding((int) (18 * d), (int) (11 * d), (int) (18 * d), (int) (11 * d));
+                    searchBtn.setOnClickListener(toggleSearchClick);
+                    container.addView(searchBtn);
+                    status.setText("Gunakan ikon cari di kanan atas untuk memilih lirik manual");
                 }
             }
+        };
+
+        loadForCurrentHolder[0] = new Runnable() {
+            @Override
+            public void run() {
+                final Track t = activeTrackRef[0];
+                if (t == null) return;
+                loadedTrackId[0] = t.id;
+                titleView.setText(t.title);
+                subtitle.setText(t.artist);
+                ArtworkLoader.loadTrackCover(coverThumb, t, 120);
+
+                // Spotify-style ambient cover-tinted fullscreen gradient
+                int topTint = ArtworkLoader.blendWarm(t.accentColor, 0xFF3E202E, 0.42f);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{topTint, 0xFF1F1219, 0xFF120C10});
+                lyricsRoot.setBackground(bg);
+
+                badge.setVisibility(View.GONE);
+                container.removeAllViews();
+                syncedLines.clear();
+                lineViews.clear();
+                TextView loading = new TextView(activity);
+                loading.setText("Memuat lirik...");
+                loading.setTextColor(0xB8FFFFFF);
+                loading.setTextSize(19);
+                loading.setTypeface(null, Typeface.BOLD);
+                loading.setPadding(0, (int) (24 * d), 0, 0);
+                container.addView(loading);
+                status.setText("Mencari di cache, LRCLIB & lyrics.ovh...");
+
+                final long reqTrackId = t.id;
+                LyricsClient.fetchAsync(activity, t, new LyricsClient.Callback() {
+                    @Override
+                    public void onResult(LyricsClient.LyricsResult result) {
+                        if (!dialog.isShowing() || activeTrackRef[0].id != reqTrackId) return;
+                        lastResultHolder[0] = result;
+                        applyResult.run();
+                    }
+                });
+            }
+        };
+
+        lyricsSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (fromUser) timePos.setText(com.an.music.util.TimeUtils.format(progress));
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) { isSeeking[0] = true; }
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+                isSeeking[0] = false;
+                if (service != null) service.seekTo(sb.getProgress());
+            }
         });
+        btnPrev.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (service != null) service.previous(); }
+        });
+        btnPlayPause.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (service != null) service.togglePlayPause(); }
+        });
+        btnNext.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (service != null) service.next(false); }
+        });
+
+        final Runnable syncTick = new Runnable() {
+            @Override
+            public void run() {
+                if (!dialog.isShowing()) return;
+                if (service != null) {
+                    PlaybackState st = service.getPlaybackState();
+                    if (st != null && st.currentTrack != null) {
+                        // Otomatis muat ulang lirik saat user menekan Next/Prev!
+                        if (st.currentTrack.id != loadedTrackId[0]) {
+                            activeTrackRef[0] = st.currentTrack;
+                            loadForCurrentHolder[0].run();
+                        }
+                        btnPlayPause.setImageResource(st.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
+                        if (!isSeeking[0]) {
+                            if (st.durationMs > 0) {
+                                lyricsSeek.setMax(st.durationMs);
+                                lyricsSeek.setProgress(Math.min(st.positionMs, st.durationMs));
+                                timeDur.setText(com.an.music.util.TimeUtils.format(st.durationMs));
+                            } else {
+                                timeDur.setText("LIVE");
+                            }
+                            timePos.setText(com.an.music.util.TimeUtils.format(st.positionMs));
+                        }
+                        if (!syncedLines.isEmpty()) {
+                            int active = LrcParser.findActiveIndex(syncedLines, st.positionMs);
+                            if (active != lastActive[0]) {
+                                lastActive[0] = active;
+                                for (int i = 0; i < lineViews.size(); i++) {
+                                    TextView tv = lineViews.get(i);
+                                    if (i == active) {
+                                        tv.setTextColor(Color.WHITE);
+                                        tv.setTextSize(23);
+                                        tv.animate().alpha(1f).scaleX(1.03f).scaleY(1.03f).setDuration(260).start();
+                                        final int targetY = Math.max(0, tv.getTop() - scroll.getHeight() / 3);
+                                        scroll.smoothScrollTo(0, targetY);
+                                    } else {
+                                        tv.setTextColor(i < active ? 0x62FFFFFF : 0xB8FFFFFF);
+                                        tv.setTextSize(19);
+                                        tv.animate().alpha(i < active ? 0.55f : 0.80f).scaleX(1f).scaleY(1f).setDuration(220).start();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                tickHandler.postDelayed(this, 300);
+            }
+        };
 
         btnEdit.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -707,7 +974,7 @@ public final class Dialogs {
                 final EditText et = new EditText(activity);
                 et.setHint("Tempel lirik lagu di sini...");
                 et.setTextColor(Color.WHITE);
-                et.setMinLines(6);
+                et.setMinLines(8);
                 et.setGravity(Gravity.TOP | Gravity.START);
                 new AlertDialog.Builder(activity)
                         .setTitle("Edit Lirik Manual")
@@ -716,15 +983,17 @@ public final class Dialogs {
                         .setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface d, int which) {
-                                LyricsClient.saveManualLyrics(activity, track, et.getText().toString());
-                                dialog.dismiss();
-                                showLyricsDialog(activity, track, service);
+                                LyricsClient.saveManualLyrics(activity, activeTrackRef[0], et.getText().toString());
+                                loadedTrackId[0] = -9999L;
+                                loadForCurrentHolder[0].run();
                             }
                         })
                         .show();
             }
         });
 
+        loadForCurrentHolder[0].run();
+        tickHandler.post(syncTick);
         GlassMotion.attachGlassBottomSheet(activity, dialog, view, new DialogInterface.OnDismissListener() {
             @Override
             public void onDismiss(DialogInterface d) {
