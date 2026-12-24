@@ -45,6 +45,7 @@ public class MiniPlayerController {
         this.progress = activity.findViewById(R.id.miniProgress);
 
         if (card != null) {
+            GlassMotion.applyPressSpring(card);
             card.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -55,6 +56,7 @@ public class MiniPlayerController {
             });
         }
         if (btnPlayPause != null) {
+            GlassMotion.applyPressSpring(btnPlayPause);
             btnPlayPause.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -63,6 +65,7 @@ public class MiniPlayerController {
             });
         }
         if (btnLike != null) {
+            GlassMotion.applyPressSpring(btnLike);
             btnLike.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -88,7 +91,7 @@ public class MiniPlayerController {
             return;
         }
         currentTrack = state.currentTrack;
-        root.setVisibility(View.VISIBLE);
+        GlassMotion.animateMiniPlayerAppear(root);
 
         title.setText(currentTrack.title);
         artist.setText(currentTrack.artist);
@@ -97,13 +100,15 @@ public class MiniPlayerController {
         btnLike.setImageResource(currentTrack.isLiked ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline);
         btnPlayPause.setImageResource(state.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
 
-        // Subtle warm espresso-rose tint matching reference
-        int bgColor = ArtworkLoader.blendWarm(currentTrack.accentColor, 0xFF281C22, 0.28f);
-        int stroke = ArtworkLoader.blendWarm(currentTrack.accentColor, 0xFF423039, 0.25f);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
-        bg.setColor(bgColor);
-        bg.setStroke(dp(1), stroke);
+        // Warm translucent Liquid Glass card tinted by active artwork
+        int baseTint = ArtworkLoader.blendWarm(currentTrack.accentColor, 0xFF2B1D24, 0.30f);
+        int topGlass = (baseTint & 0x00FFFFFF) | 0xD8000000;
+        int bottomGlass = (baseTint & 0x00FFFFFF) | 0xBF000000;
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{topGlass, bottomGlass});
+        bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(1), 0x38F5D2BE);
         card.setBackground(bg);
 
         updateProgress(state.positionMs, state.durationMs);

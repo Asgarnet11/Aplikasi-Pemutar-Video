@@ -108,6 +108,21 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         applyEdgeToEdgeInsets(topBar, controlsContainer);
         surfaceView.getHolder().addCallback(this);
 
+        // Tactile iOS Liquid Glass spring feedback on player controls
+        GlassMotion.applyPressSpring(btnPlayPause);
+        GlassMotion.applyPressSpring(findViewById(R.id.npBtnPrev));
+        GlassMotion.applyPressSpring(findViewById(R.id.npBtnNext));
+        GlassMotion.applyPressSpring(btnLike);
+        GlassMotion.applyPressSpring(btnShuffle);
+        GlassMotion.applyPressSpring(btnRepeat);
+        GlassMotion.applyPressSpring(tabAudio);
+        GlassMotion.applyPressSpring(tabVideo);
+        GlassMotion.applyPressSpring(findViewById(R.id.npBtnLyrics));
+        GlassMotion.applyPressSpring(btnEq);
+        GlassMotion.applyPressSpring(btnTimer);
+        GlassMotion.applyPressSpring(findViewById(R.id.npBtnQueue));
+        GlassMotion.applyPressSpring(btnOffline);
+
         setupClicks();
     }
 
@@ -399,6 +414,9 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         if (activeTrack.id != lastRenderedTrackId) {
             lastRenderedTrackId = activeTrack.id;
             ArtworkLoader.loadTrackCover(coverArt, activeTrack, 512);
+        }
+        if (!currentVideoMode) {
+            GlassMotion.animateCoverArtPlayState(coverArt, state.isPlaying);
         }
 
         if (btnEq != null) {

@@ -125,6 +125,8 @@ public abstract class BaseNavActivity extends Activity implements PlaybackListen
         }
 
         if (navHome != null) {
+            GlassMotion.applyPressSpring(navHome);
+            if (activeTab == TAB_HOME) GlassMotion.popTab(homeIcon);
             navHome.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -133,6 +135,8 @@ public abstract class BaseNavActivity extends Activity implements PlaybackListen
             });
         }
         if (navSearch != null) {
+            GlassMotion.applyPressSpring(navSearch);
+            if (activeTab == TAB_SEARCH) GlassMotion.popTab(searchIcon);
             navSearch.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -141,6 +145,8 @@ public abstract class BaseNavActivity extends Activity implements PlaybackListen
             });
         }
         if (navLibrary != null) {
+            GlassMotion.applyPressSpring(navLibrary);
+            if (activeTab == TAB_LIBRARY) GlassMotion.popTab(libIcon);
             navLibrary.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

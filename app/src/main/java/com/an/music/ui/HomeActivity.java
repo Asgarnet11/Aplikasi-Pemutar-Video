@@ -68,19 +68,20 @@ public class HomeActivity extends BaseNavActivity {
             statusScrim.setBackground(scrimBg);
         }
 
-        // Interactive Hero Carousel (3 slides)
-        renderHeroSlide();
+        // Interactive Hero Carousel (3 slides) with Liquid Glass sheen sweep
+        renderHeroSlide(false);
+        GlassMotion.startSheenSweep(findViewById(R.id.homeHeroSheen), 1800, 3200);
         View.OnClickListener dotCycle = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 heroIndex = (heroIndex + 1) % 3;
-                renderHeroSlide();
+                renderHeroSlide(true);
             }
         };
         findViewById(R.id.homeHeroDots).setOnClickListener(dotCycle);
-        findViewById(R.id.heroDot0).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { heroIndex = 0; renderHeroSlide(); } });
-        findViewById(R.id.heroDot1).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { heroIndex = 1; renderHeroSlide(); } });
-        findViewById(R.id.heroDot2).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { heroIndex = 2; renderHeroSlide(); } });
+        findViewById(R.id.heroDot0).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (heroIndex != 0) { heroIndex = 0; renderHeroSlide(true); } } });
+        findViewById(R.id.heroDot1).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (heroIndex != 1) { heroIndex = 1; renderHeroSlide(true); } } });
+        findViewById(R.id.heroDot2).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (heroIndex != 2) { heroIndex = 2; renderHeroSlide(true); } } });
 
         View heroScrim = findViewById(R.id.homeHeroScrim);
         GradientDrawable scrim = new GradientDrawable(
@@ -109,8 +110,12 @@ public class HomeActivity extends BaseNavActivity {
                 }
             }
         };
-        findViewById(R.id.homeHeroCard).setOnClickListener(heroClick);
-        findViewById(R.id.homeHeroPlayBtn).setOnClickListener(heroClick);
+        View heroCard = findViewById(R.id.homeHeroCard);
+        View heroPlayBtn = findViewById(R.id.homeHeroPlayBtn);
+        heroCard.setOnClickListener(heroClick);
+        heroPlayBtn.setOnClickListener(heroClick);
+        GlassMotion.applyPressSpring(heroCard);
+        GlassMotion.applyPressSpring(heroPlayBtn);
 
         greetingView = findViewById(R.id.homeGreeting);
         quickPickContainer = findViewById(R.id.homeQuickPickContainer);
@@ -121,6 +126,7 @@ public class HomeActivity extends BaseNavActivity {
         streamList = findViewById(R.id.homeStreamList);
 
         ImageButton btnAddUrl = findViewById(R.id.homeBtnAddUrl);
+        GlassMotion.applyPressSpring(btnAddUrl);
         btnAddUrl.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -161,22 +167,33 @@ public class HomeActivity extends BaseNavActivity {
         else greetingView.setText("an · Selamat malam");
     }
 
-    private void renderHeroSlide() {
-        ImageView heroImg = findViewById(R.id.homeHeroImage);
-        TextView heroTitle = findViewById(R.id.homeHeroTitle);
-        TextView heroSub = findViewById(R.id.homeHeroSub);
-        if (heroIndex == 0) {
-            ArtworkLoader.loadRemoteUrl(heroImg, com.an.music.data.SeedCatalog.FOR_REVENGE_COVER, R.drawable.cover_sunset_city, 512);
-            heroTitle.setText("Perayaan Patah Hati");
-            heroSub.setText("For Revenge · Babak 1 · 9 lagu (Preview 30 dtk)");
-        } else if (heroIndex == 1) {
-            ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_evening_vibes, 512);
-            heroTitle.setText("Trending Full Track");
-            heroSub.setText("Streaming gratis & legal via Audius Open API");
+    private void renderHeroSlide(boolean animate) {
+        final ImageView heroImg = findViewById(R.id.homeHeroImage);
+        final TextView heroTitle = findViewById(R.id.homeHeroTitle);
+        final TextView heroSub = findViewById(R.id.homeHeroSub);
+        View textRow = findViewById(R.id.homeHeroTextRow);
+        Runnable swap = new Runnable() {
+            @Override
+            public void run() {
+                if (heroIndex == 0) {
+                    ArtworkLoader.loadRemoteUrl(heroImg, com.an.music.data.SeedCatalog.FOR_REVENGE_COVER, R.drawable.cover_sunset_city, 512);
+                    heroTitle.setText("Perayaan Patah Hati");
+                    heroSub.setText("For Revenge · Babak 1 · 9 lagu (Preview 30 dtk)");
+                } else if (heroIndex == 1) {
+                    ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_evening_vibes, 512);
+                    heroTitle.setText("Trending Full Track");
+                    heroSub.setText("Streaming gratis & legal via Audius Open API");
+                } else {
+                    ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_midnight_drive, 512);
+                    heroTitle.setText("Explore & Switch Video");
+                    heroSub.setText("Cari lagu, lirik LRCLIB, atau putar klip MP4");
+                }
+            }
+        };
+        if (animate) {
+            GlassMotion.animateHeroTransition(heroImg, textRow, swap);
         } else {
-            ArtworkLoader.loadDrawable(heroImg, R.drawable.cover_midnight_drive, 512);
-            heroTitle.setText("Explore & Switch Video");
-            heroSub.setText("Cari lagu, lirik LRCLIB, atau putar klip MP4");
+            swap.run();
         }
         int[] dotIds = {R.id.heroDot0, R.id.heroDot1, R.id.heroDot2};
         for (int i = 0; i < dotIds.length; i++) {
@@ -464,6 +481,7 @@ public class HomeActivity extends BaseNavActivity {
                 startActivity(i);
             }
         });
+        GlassMotion.applyPressSpring(card);
         return card;
     }
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subtle top glass rim hairline -->
+    <item android:height="1dp" android:gravity="top">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="#0DF5D2BE"
+                android:centerColor="#3AF5D2BE"
+                android:endColor="#0DF5D2BE" />
+        </shape>
+    </item>
+    <!-- Translucent dark espresso glass body -->
+    <item android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#E61A1217"
+                android:endColor="#F5120C10" />
+        </shape>
+    </item>
+</layer-list>

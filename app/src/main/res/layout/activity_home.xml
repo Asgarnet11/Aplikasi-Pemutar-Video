@@ -94,7 +94,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
+                <!-- Liquid Glass ambient specular sheen sweep -->
+                <View
+                    android:id="@+id/homeHeroSheen"
+                    android:layout_width="160dp"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:background="@drawable/bg_glass_sheen" />
+
                 <LinearLayout
+                    android:id="@+id/homeHeroTextRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom"

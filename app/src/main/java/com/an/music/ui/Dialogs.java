@@ -420,6 +420,7 @@ public final class Dialogs {
             }
         });
 
+        GlassMotion.attachGlassBottomSheet(activity, dialog, view, null);
         dialog.show();
     }
 
@@ -585,6 +586,7 @@ public final class Dialogs {
                 presetsRow.addView(chip);
             }
         }
+        GlassMotion.attachGlassBottomSheet(activity, dialog, view, null);
         dialog.show();
     }
 
@@ -632,12 +634,14 @@ public final class Dialogs {
                             tv.setTextColor(Color.parseColor("#F5D2BE"));
                             tv.setTypeface(null, Typeface.BOLD);
                             tv.setTextSize(17);
+                            tv.animate().alpha(1f).scaleX(1.03f).scaleY(1.03f).setDuration(240).start();
                             final int scrollY = Math.max(0, tv.getTop() - scroll.getHeight() / 3);
                             scroll.smoothScrollTo(0, scrollY);
                         } else {
                             tv.setTextColor(Color.parseColor(i < active ? "#8A7379" : "#BFA8AE"));
                             tv.setTypeface(null, Typeface.NORMAL);
                             tv.setTextSize(15);
+                            tv.animate().alpha(i < active ? 0.45f : 0.68f).scaleX(1f).scaleY(1f).setDuration(200).start();
                         }
                     }
                 }
@@ -662,6 +666,7 @@ public final class Dialogs {
                         tv.setTextColor(Color.parseColor("#BFA8AE"));
                         tv.setTextSize(15);
                         tv.setPadding(0, 10, 0, 10);
+                        tv.setPivotX(0f);
                         final int jumpMs = line.timeMs;
                         tv.setOnClickListener(new View.OnClickListener() {
                             @Override
@@ -720,7 +725,7 @@ public final class Dialogs {
             }
         });
 
-        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+        GlassMotion.attachGlassBottomSheet(activity, dialog, view, new DialogInterface.OnDismissListener() {
             @Override
             public void onDismiss(DialogInterface d) {
                 tickHandler.removeCallbacks(syncTick);

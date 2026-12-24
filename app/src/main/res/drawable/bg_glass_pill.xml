@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Top specular rim (iOS Liquid Glass edge reflection) -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="23dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#42F5D2BE"
+                android:centerColor="#18FFFFFF"
+                android:endColor="#10FFFFFF" />
+        </shape>
+    </item>
+    <!-- Inner frosted translucent espresso glass -->
+    <item android:top="1dp" android:left="1dp" android:right="1dp" android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="22dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#D82C1F26"
+                android:endColor="#CC1F161B" />
+        </shape>
+    </item>
+</layer-list>

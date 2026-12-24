@@ -3,7 +3,7 @@
     android:id="@+id/bottomNavContainer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/bg_nav"
+    android:background="@drawable/bg_glass_nav"
     android:orientation="horizontal"
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
