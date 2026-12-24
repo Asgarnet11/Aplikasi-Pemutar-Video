@@ -520,18 +520,15 @@ public class HomeActivity extends BaseNavActivity {
     }
 
     private void buildVideoShelf() {
+        View videoSection = findViewById(R.id.homeVideoSection);
         videoShelf.removeAllViews();
         final List<Track> videos = db.getVideoTracks();
         if (videos.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText("Belum ada video — tekan + untuk tambah URL MP4 atau Scan HP.");
-            empty.setTextColor(Color.parseColor("#BFA8AE"));
-            empty.setTextSize(12);
-            empty.setPadding(dp(12), dp(14), dp(12), dp(14));
-            empty.setBackgroundResource(R.drawable.bg_card);
-            videoShelf.addView(empty);
+            // Sembunyikan bagian kosong agar Discover tetap bersih dan ringkas
+            if (videoSection != null) videoSection.setVisibility(View.GONE);
             return;
         }
+        if (videoSection != null) videoSection.setVisibility(View.VISIBLE);
         for (int i = 0; i < videos.size(); i++) {
             final Track t = videos.get(i);
             final int idx = i;
@@ -615,11 +612,12 @@ public class HomeActivity extends BaseNavActivity {
         streamList.removeAllViews();
         List<Track> tracks = new ArrayList<>();
         String contextName = "Stream Pilihan";
+        Playlist targetPlaylist = null;
         List<Playlist> allPl = db.getAllPlaylists();
         if (!allPl.isEmpty()) {
-            Playlist first = allPl.get(0);
-            tracks = db.getTracksForPlaylist(first);
-            contextName = first.name;
+            targetPlaylist = allPl.get(0);
+            tracks = db.getTracksForPlaylist(targetPlaylist);
+            contextName = targetPlaylist.name;
         }
         if (tracks.isEmpty()) {
             tracks = db.getStreamTracks();
@@ -627,12 +625,34 @@ public class HomeActivity extends BaseNavActivity {
         }
         final List<Track> streams = tracks;
         final String playContext = contextName;
+        final Playlist openPl = targetPlaylist;
+
+        TextView seeAllTop = findViewById(R.id.homeAlbumSeeAll);
+        View.OnClickListener openAlbumClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (openPl != null) {
+                    Intent intent = new Intent(HomeActivity.this, PlaylistDetailActivity.class);
+                    intent.putExtra(PlaylistDetailActivity.EXTRA_PLAYLIST_ID, openPl.id);
+                    startActivity(intent);
+                } else {
+                    switchTab(LibraryActivity.class);
+                }
+            }
+        };
+        if (seeAllTop != null) {
+            seeAllTop.setVisibility(streams.size() > 3 ? View.VISIBLE : View.GONE);
+            seeAllTop.setOnClickListener(openAlbumClick);
+        }
+
+        // Tampilkan 3 lagu pilihan saja agar Discover tetap rapi & scannable
+        int previewCount = Math.min(3, streams.size());
         LayoutInflater inf = LayoutInflater.from(this);
-        for (int i = 0; i < Math.min(9, streams.size()); i++) {
+        for (int i = 0; i < previewCount; i++) {
             final Track t = streams.get(i);
             final int idx = i;
             View row = inf.inflate(R.layout.item_track, streamList, false);
-            row.setPadding(0, dp(6), 0, dp(6));
+            row.setPadding(0, dp(8), 0, dp(8));
             ImageView cover = row.findViewById(R.id.trackCover);
             TextView title = row.findViewById(R.id.trackTitle);
             TextView vBadge = row.findViewById(R.id.trackVideoBadge);
@@ -647,9 +667,10 @@ public class HomeActivity extends BaseNavActivity {
             title.setTextColor(active ? Color.parseColor("#F5D2BE") : Color.parseColor("#FBF3EF"));
             title.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
             vBadge.setVisibility(t.hasVideo() ? View.VISIBLE : View.GONE);
-            sBadge.setVisibility(View.VISIBLE);
+            // Sembunyikan badge STREAM berulang di dalam kartu album yang sama
+            sBadge.setVisibility(View.GONE);
             eq.setVisibility(active ? View.VISIBLE : View.GONE);
-            sub.setText(t.artist + (t.durationMs > 0 ? " · " + TimeUtils.format(t.durationMs) : ""));
+            sub.setText(t.artist + (t.durationMs > 0 ? " · " + TimeUtils.format(t.durationMs) + " preview" : ""));
 
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -670,6 +691,33 @@ public class HomeActivity extends BaseNavActivity {
                 }
             });
             streamList.addView(row);
+
+            if (i < previewCount - 1) {
+                View divider = new View(this);
+                divider.setBackgroundColor(0x18FFFFFF);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+                dlp.leftMargin = dp(56);
+                dlp.rightMargin = dp(10);
+                streamList.addView(divider, dlp);
+            }
+        }
+
+        if (streams.size() > previewCount && openPl != null) {
+            View footerDivider = new View(this);
+            footerDivider.setBackgroundColor(0x18FFFFFF);
+            streamList.addView(footerDivider, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+
+            TextView moreRow = new TextView(this);
+            moreRow.setText("Lihat " + (streams.size() - previewCount) + " lagu lainnya di album →");
+            moreRow.setTextColor(Color.parseColor("#F5D2BE"));
+            moreRow.setTextSize(12);
+            moreRow.setTypeface(null, Typeface.BOLD);
+            moreRow.setGravity(Gravity.CENTER);
+            moreRow.setPadding(dp(8), dp(12), dp(8), dp(8));
+            moreRow.setOnClickListener(openAlbumClick);
+            streamList.addView(moreRow);
         }
     }
 
