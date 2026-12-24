@@ -1,6 +1,7 @@
 .gradle/
 build/
 .vscode/
+.idea/
 output/*.idsig
 *.iml
 local.properties
