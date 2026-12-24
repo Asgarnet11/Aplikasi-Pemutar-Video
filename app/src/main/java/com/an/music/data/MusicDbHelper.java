@@ -150,6 +150,15 @@ public class MusicDbHelper extends SQLiteOpenHelper {
         db.update("tracks", cv, "id = ?", new String[]{String.valueOf(trackId)});
     }
 
+    public void updateTrackSource(long trackId, String audioUri, String sourceType) {
+        if (trackId <= 0 || audioUri == null || sourceType == null) return;
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("audio_uri", audioUri);
+        cv.put("source_type", sourceType);
+        db.update("tracks", cv, "id = ?", new String[]{String.valueOf(trackId)});
+    }
+
     public Track getTrackById(long id) {
         SQLiteDatabase db = getReadableDatabase();
         Cursor c = db.rawQuery("SELECT * FROM tracks WHERE id = ?", new String[]{String.valueOf(id)});

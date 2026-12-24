@@ -241,6 +241,10 @@ public final class Dialogs {
             opts.add("Equalizer & Bass Boost");
             opts.add(service.getSleepRemainingMs() > 0 ? "Sleep Timer (Aktif — Ubah)" : "Sleep Timer");
         }
+        final boolean isCachedOffline = com.an.music.data.OfflineCacheManager.isCachedOffline(activity, track);
+        final boolean canDownload = com.an.music.data.OfflineCacheManager.canDownload(track);
+        if (isCachedOffline) opts.add("Hapus File Offline");
+        else if (canDownload) opts.add("Simpan Offline (Cache)");
         final boolean canRemoveFromPl = (contextPlaylist != null && !contextPlaylist.isSystem());
         if (canRemoveFromPl) opts.add("Hapus dari Playlist Ini");
         if (Track.SOURCE_CUSTOM_URL.equals(track.sourceType)) opts.add("Hapus Stream URL");
@@ -276,6 +280,28 @@ public final class Dialogs {
                             showAudioFxDialog(activity, service);
                         } else if (chosen.startsWith("Sleep Timer")) {
                             showSleepTimerDialog(activity, service);
+                        } else if (chosen.startsWith("Simpan Offline")) {
+                            Toast.makeText(activity, "Mengunduh offline: " + track.title, Toast.LENGTH_SHORT).show();
+                            com.an.music.data.OfflineCacheManager.downloadAsync(activity, track,
+                                    new com.an.music.data.OfflineCacheManager.DownloadCallback() {
+                                        @Override public void onProgress(int percent) {}
+                                        @Override
+                                        public void onComplete(Track updated, java.io.File file) {
+                                            if (service != null) service.refreshTrackSource(updated.id, updated.audioUri, updated.sourceType);
+                                            Toast.makeText(activity, "Tersimpan offline (Library → Lokal)", Toast.LENGTH_SHORT).show();
+                                            if (onChanged != null) onChanged.onDone();
+                                        }
+                                        @Override
+                                        public void onError(String message) {
+                                            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+                                        }
+                                    });
+                        } else if (chosen.equals("Hapus File Offline")) {
+                            if (com.an.music.data.OfflineCacheManager.removeOfflineCopy(activity, track)) {
+                                if (service != null) service.refreshTrackSource(track.id, track.audioUri, track.sourceType);
+                                Toast.makeText(activity, "File offline dihapus (kembali ke stream)", Toast.LENGTH_SHORT).show();
+                                if (onChanged != null) onChanged.onDone();
+                            }
                         } else if (chosen.startsWith("Hapus dari Playlist")) {
                             db.removeTrackFromPlaylist(contextPlaylist.id, track.id);
                             if (onChanged != null) onChanged.onDone();

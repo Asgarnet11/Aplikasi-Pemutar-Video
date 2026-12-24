@@ -31,9 +31,11 @@ public class HomeActivity extends BaseNavActivity {
     private LinearLayout quickPickContainer;
     private LinearLayout recentShelf;
     private LinearLayout audiusShelf;
+    private LinearLayout radioShelf;
     private LinearLayout videoShelf;
     private LinearLayout streamList;
     private boolean audiusLoaded = false;
+    private boolean radioLoaded = false;
     private int heroIndex = 0;
     private List<Track> cachedAudiusTracks = new ArrayList<>();
     private TextView greetingView;
@@ -114,6 +116,7 @@ public class HomeActivity extends BaseNavActivity {
         quickPickContainer = findViewById(R.id.homeQuickPickContainer);
         recentShelf = findViewById(R.id.homeRecentShelf);
         audiusShelf = findViewById(R.id.homeAudiusShelf);
+        radioShelf = findViewById(R.id.homeRadioShelf);
         videoShelf = findViewById(R.id.homeVideoShelf);
         streamList = findViewById(R.id.homeStreamList);
 
@@ -191,8 +194,121 @@ public class HomeActivity extends BaseNavActivity {
         buildQuickPicks();
         buildRecentShelf();
         if (!audiusLoaded) loadAudiusTrending();
+        if (!radioLoaded) loadRadioStations();
         buildVideoShelf();
         loadStreamSection();
+    }
+
+    private void loadRadioStations() {
+        if (radioShelf == null) return;
+        radioShelf.removeAllViews();
+        TextView loading = new TextView(this);
+        loading.setText("Memuat stasiun radio live 24/7...");
+        loading.setTextColor(Color.parseColor("#BFA8AE"));
+        loading.setTextSize(12);
+        loading.setPadding(dp(12), dp(14), dp(12), dp(14));
+        loading.setBackgroundResource(R.drawable.bg_card);
+        radioShelf.addView(loading);
+
+        com.an.music.data.RadioBrowserClient.getFeaturedStationsAsync(8, new AudiusClient.TracksCallback() {
+            @Override
+            public void onSuccess(final List<Track> stations) {
+                radioLoaded = true;
+                radioShelf.removeAllViews();
+                if (stations == null || stations.isEmpty()) {
+                    TextView empty = new TextView(HomeActivity.this);
+                    empty.setText("Tidak ada stasiun radio tersedia.");
+                    empty.setTextColor(Color.parseColor("#BFA8AE"));
+                    empty.setTextSize(12);
+                    empty.setPadding(dp(12), dp(14), dp(12), dp(14));
+                    empty.setBackgroundResource(R.drawable.bg_card);
+                    radioShelf.addView(empty);
+                    return;
+                }
+                for (int i = 0; i < stations.size(); i++) {
+                    final Track st = stations.get(i);
+                    final int idx = i;
+                    LinearLayout card = new LinearLayout(HomeActivity.this);
+                    card.setOrientation(LinearLayout.VERTICAL);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(148), LinearLayout.LayoutParams.WRAP_CONTENT);
+                    lp.rightMargin = dp(12);
+                    card.setLayoutParams(lp);
+
+                    android.widget.FrameLayout coverWrap = new android.widget.FrameLayout(HomeActivity.this);
+                    coverWrap.setBackgroundResource(R.drawable.bg_card_elevated);
+                    coverWrap.setClipToOutline(true);
+                    coverWrap.setLayoutParams(new LinearLayout.LayoutParams(dp(148), dp(104)));
+
+                    ImageView cover = new ImageView(HomeActivity.this);
+                    cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    ArtworkLoader.loadTrackCover(cover, st, 240);
+                    coverWrap.addView(cover, new android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+
+                    TextView liveBadge = new TextView(HomeActivity.this);
+                    liveBadge.setText("● LIVE");
+                    liveBadge.setTextColor(Color.parseColor("#E695AC"));
+                    liveBadge.setTextSize(9);
+                    liveBadge.setTypeface(null, Typeface.BOLD);
+                    liveBadge.setBackgroundResource(R.drawable.bg_overlay_tag);
+                    liveBadge.setPadding(dp(7), dp(3), dp(7), dp(3));
+                    android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+                    blp.setMargins(dp(8), dp(8), 0, 0);
+                    coverWrap.addView(liveBadge, blp);
+
+                    card.addView(coverWrap);
+
+                    TextView title = new TextView(HomeActivity.this);
+                    title.setText(st.title);
+                    title.setTextColor(Color.parseColor("#FBF3EF"));
+                    title.setTextSize(13);
+                    title.setTypeface(null, Typeface.BOLD);
+                    title.setSingleLine(true);
+                    title.setEllipsize(TextUtils.TruncateAt.END);
+                    LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                    tlp.topMargin = dp(6);
+                    card.addView(title, tlp);
+
+                    TextView sub = new TextView(HomeActivity.this);
+                    sub.setText(st.artist);
+                    sub.setTextColor(Color.parseColor("#BFA8AE"));
+                    sub.setTextSize(11);
+                    sub.setSingleLine(true);
+                    sub.setEllipsize(TextUtils.TruncateAt.END);
+                    card.addView(sub);
+
+                    card.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            for (Track item : stations) {
+                                if (item.id <= 0) db.insertTrack(item);
+                            }
+                            if (playbackService != null) {
+                                playbackService.playQueue(stations, idx, "Radio Live 24/7", false);
+                                openNowPlaying();
+                            }
+                        }
+                    });
+                    radioShelf.addView(card);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                radioShelf.removeAllViews();
+                TextView err = new TextView(HomeActivity.this);
+                err.setText("Offline — sambungkan internet untuk Radio Live.");
+                err.setTextColor(Color.parseColor("#BFA8AE"));
+                err.setTextSize(12);
+                err.setPadding(dp(12), dp(14), dp(12), dp(14));
+                err.setBackgroundResource(R.drawable.bg_card);
+                radioShelf.addView(err);
+            }
+        });
     }
 
     private void loadAudiusTrending() {

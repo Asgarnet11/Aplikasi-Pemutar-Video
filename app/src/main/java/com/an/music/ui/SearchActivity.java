@@ -29,9 +29,11 @@ import java.util.List;
 
 public class SearchActivity extends BaseNavActivity {
     private static final String FILTER_AUDIUS = "AUDIUS";
+    private static final String FILTER_RADIO = "RADIO";
     private static final String[][] CHIPS = {
             {"Semua", MusicDbHelper.FILTER_ALL},
             {"Audius Full", FILTER_AUDIUS},
+            {"Radio Live", FILTER_RADIO},
             {"Ada Video", MusicDbHelper.FILTER_VIDEO},
             {"Audio", MusicDbHelper.FILTER_AUDIO},
             {"Stream", MusicDbHelper.FILTER_STREAM},
@@ -74,7 +76,39 @@ public class SearchActivity extends BaseNavActivity {
                             showResults(new ArrayList<Track>(), "Tidak terhubung ke Audius.");
                         }
                     });
+                } else if (FILTER_RADIO.equals(activeFilter)) {
+                    emptyText.setText("Memuat stasiun radio live 24/7...");
+                    emptyText.setVisibility(View.VISIBLE);
+                    resultsList.setVisibility(View.GONE);
+                    com.an.music.data.RadioBrowserClient.getFeaturedStationsAsync(15, new AudiusClient.TracksCallback() {
+                        @Override
+                        public void onSuccess(List<Track> stations) {
+                            if (token != searchToken) return;
+                            showResults(stations, "Tidak ada stasiun radio tersedia.");
+                        }
+                        @Override
+                        public void onError(String message) {
+                            if (token != searchToken) return;
+                            showResults(new ArrayList<Track>(), "Tidak terhubung ke Radio Browser.");
+                        }
+                    });
                 }
+                return;
+            }
+
+            if (FILTER_RADIO.equals(activeFilter)) {
+                com.an.music.data.RadioBrowserClient.searchStationsAsync(q, 15, new AudiusClient.TracksCallback() {
+                    @Override
+                    public void onSuccess(List<Track> stations) {
+                        if (token != searchToken) return;
+                        showResults(stations, "Tidak ada stasiun radio yang cocok.");
+                    }
+                    @Override
+                    public void onError(String message) {
+                        if (token != searchToken) return;
+                        showResults(new ArrayList<Track>(), "Radio Browser offline.");
+                    }
+                });
                 return;
             }
 
@@ -140,7 +174,8 @@ public class SearchActivity extends BaseNavActivity {
                     for (Track t : items) {
                         if (t.id <= 0) db.insertTrack(t);
                     }
-                    String ctx = FILTER_AUDIUS.equals(activeFilter) ? "Audius Full Track" : "Hasil Pencarian";
+                    String ctx = FILTER_AUDIUS.equals(activeFilter) ? "Audius Full Track"
+                            : FILTER_RADIO.equals(activeFilter) ? "Radio Live 24/7" : "Hasil Pencarian";
                     playbackService.playQueue(items, position, ctx, false);
                     startActivity(new Intent(SearchActivity.this, NowPlayingActivity.class));
                     overridePendingTransition(R.anim.slide_in_up, 0);
@@ -225,8 +260,8 @@ public class SearchActivity extends BaseNavActivity {
         categoryGrid.removeAllViews();
         final String[][] cats = {
                 {"Audius Full", "Gratis, lagu penuh online", "#5C2235", "#291019", FILTER_AUDIUS},
-                {"Fokus", "Lo-Fi & Instrumental", "#3D264A", "#1C1324", "QUERY:lofi"},
-                {"Indie Rock", "Cari di Audius & Lokal", "#5A2F26", "#261513", "QUERY:indie rock"},
+                {"Radio 24/7", "Indonesia & Lo-Fi nonstop", "#3D264A", "#1C1324", FILTER_RADIO},
+                {"Fokus", "Lo-Fi & Instrumental", "#4B2B3F", "#1E121B", "QUERY:lofi"},
                 {"File HP", "MP3 & MP4 lokal", "#2E2833", "#18131A", MusicDbHelper.FILTER_OFFLINE},
                 {"Video Klip", "Mode Switch to Video", "#262B47", "#141624", MusicDbHelper.FILTER_VIDEO},
                 {"Favorit", "Lagu yang disukai", "#4A2736", "#23151D", "LIKED"}
@@ -316,7 +351,7 @@ public class SearchActivity extends BaseNavActivity {
         }
 
         browseScroll.setVisibility(View.GONE);
-        if (FILTER_AUDIUS.equals(activeFilter)) {
+        if (FILTER_AUDIUS.equals(activeFilter) || FILTER_RADIO.equals(activeFilter)) {
             searchHandler.postDelayed(onlineSearchRunnable, q.isEmpty() ? 0 : 320);
             return;
         }

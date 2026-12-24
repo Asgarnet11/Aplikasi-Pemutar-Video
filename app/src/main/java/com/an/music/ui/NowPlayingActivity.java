@@ -50,6 +50,7 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
     private TextView timePos;
     private TextView timeDur;
     private TextView modeHint;
+    private TextView btnOffline;
     private TextView btnEq;
     private TextView btnTimer;
 
@@ -93,6 +94,7 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         timePos = findViewById(R.id.npTimePos);
         timeDur = findViewById(R.id.npTimeDur);
         modeHint = findViewById(R.id.npModeHint);
+        btnOffline = findViewById(R.id.npBtnOffline);
         btnEq = findViewById(R.id.npBtnEq);
         btnTimer = findViewById(R.id.npBtnTimer);
 
@@ -201,6 +203,58 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
             }
         });
 
+        btnOffline.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (activeTrack == null) return;
+                if (com.an.music.data.OfflineCacheManager.isCachedOffline(NowPlayingActivity.this, activeTrack)) {
+                    new android.app.AlertDialog.Builder(NowPlayingActivity.this)
+                            .setTitle("Hapus File Offline?")
+                            .setMessage("Lagu akan kembali ke mode streaming online dan ruang penyimpanan dibebaskan.")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Hapus", new android.content.DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(android.content.DialogInterface d, int w) {
+                                    if (com.an.music.data.OfflineCacheManager.removeOfflineCopy(NowPlayingActivity.this, activeTrack)) {
+                                        if (playbackService != null) {
+                                            playbackService.refreshTrackSource(activeTrack.id, activeTrack.audioUri, activeTrack.sourceType);
+                                        }
+                                        Toast.makeText(NowPlayingActivity.this, "File offline dihapus", Toast.LENGTH_SHORT).show();
+                                        updateOfflineButton(activeTrack);
+                                    }
+                                }
+                            }).show();
+                } else if (com.an.music.data.OfflineCacheManager.canDownload(activeTrack)) {
+                    btnOffline.setEnabled(false);
+                    btnOffline.setText("↓ 0%");
+                    com.an.music.data.OfflineCacheManager.downloadAsync(NowPlayingActivity.this, activeTrack,
+                            new com.an.music.data.OfflineCacheManager.DownloadCallback() {
+                                @Override
+                                public void onProgress(int percent) {
+                                    if (btnOffline != null) btnOffline.setText("↓ " + percent + "%");
+                                }
+
+                                @Override
+                                public void onComplete(Track updated, java.io.File file) {
+                                    btnOffline.setEnabled(true);
+                                    if (playbackService != null) {
+                                        playbackService.refreshTrackSource(updated.id, updated.audioUri, updated.sourceType);
+                                    }
+                                    Toast.makeText(NowPlayingActivity.this, "Tersimpan offline (Library → Lokal)", Toast.LENGTH_SHORT).show();
+                                    updateOfflineButton(updated);
+                                }
+
+                                @Override
+                                public void onError(String message) {
+                                    btnOffline.setEnabled(true);
+                                    updateOfflineButton(activeTrack);
+                                    Toast.makeText(NowPlayingActivity.this, message, Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                }
+            }
+        });
+
         findViewById(R.id.npBtnQueue).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -269,8 +323,13 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         buffering.setVisibility(state.isBuffering ? View.VISIBLE : View.GONE);
 
         // Source / mode badge
+        boolean isRadio = com.an.music.data.RadioBrowserClient.isRadioTrack(activeTrack);
         if (currentVideoMode) {
             sourceBadge.setText("VIDEO ON");
+            sourceBadge.setTextColor(Color.parseColor("#E695AC"));
+            sourceBadge.setBackgroundResource(R.drawable.bg_badge_stream);
+        } else if (isRadio) {
+            sourceBadge.setText("LIVE");
             sourceBadge.setTextColor(Color.parseColor("#E695AC"));
             sourceBadge.setBackgroundResource(R.drawable.bg_badge_stream);
         } else {
@@ -278,6 +337,8 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
             sourceBadge.setTextColor(Color.parseColor("#FBF3EF"));
             sourceBadge.setBackgroundResource(R.drawable.bg_badge_offline);
         }
+        seekBar.setEnabled(!isRadio);
+        updateOfflineButton(activeTrack);
 
         // Shuffle / Repeat states
         btnShuffle.setColorFilter(state.shuffleEnabled ? Color.parseColor("#F5D2BE") : Color.parseColor("#BFA8AE"));
@@ -347,6 +408,23 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
         onProgressChanged(state.positionMs, state.durationMs);
     }
 
+    private void updateOfflineButton(Track t) {
+        if (btnOffline == null) return;
+        if (com.an.music.data.OfflineCacheManager.isCachedOffline(this, t)) {
+            btnOffline.setVisibility(View.VISIBLE);
+            btnOffline.setText("✓ Offline");
+            btnOffline.setTextColor(Color.parseColor("#F5D2BE"));
+            btnOffline.setBackgroundResource(R.drawable.bg_badge_stream);
+        } else if (com.an.music.data.OfflineCacheManager.canDownload(t)) {
+            btnOffline.setVisibility(View.VISIBLE);
+            if (btnOffline.isEnabled()) btnOffline.setText("↓ Offline");
+            btnOffline.setTextColor(Color.parseColor("#FBF3EF"));
+            btnOffline.setBackgroundResource(R.drawable.bg_badge_offline);
+        } else {
+            btnOffline.setVisibility(View.GONE);
+        }
+    }
+
     private void updateTimerLabel(long remainingMs) {
         if (btnTimer == null) return;
         if (remainingMs > 0L) {
@@ -361,12 +439,20 @@ public class NowPlayingActivity extends BaseNavActivity implements SurfaceHolder
     @Override
     public void onProgressChanged(int positionMs, int durationMs) {
         if (!isUserSeeking) {
-            if (durationMs > 0) {
-                seekBar.setMax(durationMs);
-                seekBar.setProgress(Math.min(positionMs, durationMs));
-                timeDur.setText(TimeUtils.format(durationMs));
+            boolean isRadio = com.an.music.data.RadioBrowserClient.isRadioTrack(activeTrack);
+            if (isRadio) {
+                seekBar.setMax(100);
+                seekBar.setProgress(100);
+                timePos.setText("● LIVE");
+                timeDur.setText("24/7");
+            } else {
+                if (durationMs > 0) {
+                    seekBar.setMax(durationMs);
+                    seekBar.setProgress(Math.min(positionMs, durationMs));
+                    timeDur.setText(TimeUtils.format(durationMs));
+                }
+                timePos.setText(TimeUtils.format(positionMs));
             }
-            timePos.setText(TimeUtils.format(positionMs));
         }
         if (playbackService != null) {
             updateTimerLabel(playbackService.getSleepRemainingMs());

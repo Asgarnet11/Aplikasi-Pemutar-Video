@@ -454,6 +454,10 @@ public class PlaybackService extends Service {
     }
 
     public void seekTo(int positionMs) {
+        Track t = queueManager.getCurrentTrack();
+        if (com.an.music.data.RadioBrowserClient.isRadioTrack(t)) {
+            return;
+        }
         int clamped = Math.max(0, positionMs);
         lastKnownPosition = clamped;
         if (mediaPlayer != null && isPrepared) {
@@ -514,6 +518,21 @@ public class PlaybackService extends Service {
         for (Track q : queueManager.getQueue()) {
             if (q.id == trackId) {
                 q.isLiked = liked;
+            }
+        }
+        notifyState();
+    }
+
+    public void refreshTrackSource(long trackId, String audioUri, String sourceType) {
+        Track t = queueManager.getCurrentTrack();
+        if (t != null && t.id == trackId) {
+            t.audioUri = audioUri;
+            t.sourceType = sourceType;
+        }
+        for (Track q : queueManager.getQueue()) {
+            if (q.id == trackId) {
+                q.audioUri = audioUri;
+                q.sourceType = sourceType;
             }
         }
         notifyState();

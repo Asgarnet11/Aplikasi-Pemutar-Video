@@ -250,6 +250,29 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
+            <!-- Radio Live 24/7 via Radio Browser API -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="Radio Live 24/7 · Indonesia &amp; Lo-Fi"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="22dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/homeRadioShelf"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
             <!-- Koleksi Video Musik -->
             <TextView
                 android:layout_width="wrap_content"

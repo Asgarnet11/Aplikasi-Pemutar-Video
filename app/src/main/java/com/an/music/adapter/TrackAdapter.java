@@ -97,11 +97,23 @@ public class TrackAdapter extends BaseAdapter {
         h.title.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
 
         h.videoBadge.setVisibility(t.hasVideo() ? View.VISIBLE : View.GONE);
-        h.streamBadge.setVisibility(t.isStreamSource() ? View.VISIBLE : View.GONE);
+        boolean isRadio = com.an.music.data.RadioBrowserClient.isRadioTrack(t);
+        if (isRadio) {
+            h.streamBadge.setVisibility(View.VISIBLE);
+            h.streamBadge.setText("LIVE");
+            h.streamBadge.setTextColor(Color.parseColor("#E695AC"));
+        } else if (t.isStreamSource()) {
+            h.streamBadge.setVisibility(View.VISIBLE);
+            h.streamBadge.setText("STREAM");
+            h.streamBadge.setTextColor(Color.parseColor("#F5D2BE"));
+        } else {
+            h.streamBadge.setVisibility(View.GONE);
+        }
         h.eq.setVisibility(active ? View.VISIBLE : View.GONE);
 
         String meta = t.artist;
-        if (t.durationMs > 0) meta += " · " + TimeUtils.format(t.durationMs);
+        if (isRadio) meta += " · Live 24/7";
+        else if (t.durationMs > 0) meta += " · " + TimeUtils.format(t.durationMs);
         else meta += " · " + t.getSourceBadgeLabel();
         h.subtitle.setText(meta);
 
