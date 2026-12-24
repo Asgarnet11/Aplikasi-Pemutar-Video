@@ -73,7 +73,10 @@ public final class ArtworkLoader {
 
     public static void loadTrackCover(final ImageView target, final Track track, final int sizePx) {
         if (target == null || track == null) return;
-        final String key = "t_" + track.id + "_" + sizePx + "_" + (track.coverUrl != null ? track.coverUrl : "");
+        final boolean hasRemote = track.coverUrl != null && (track.coverUrl.startsWith("http://") || track.coverUrl.startsWith("https://"));
+        final String key = hasRemote
+                ? ("remote_" + track.coverUrl)
+                : ("local_" + track.id + "_" + sizePx + "_" + (track.audioUri != null ? track.audioUri.hashCode() : 0));
         target.setTag(key);
 
         Bitmap cached = CACHE.get(key);
@@ -85,7 +88,7 @@ public final class ArtworkLoader {
         // Real sunset/cinematic bundled cover artwork immediately (no blank boxes!)
         loadDrawable(target, pickCoverRes(track), sizePx);
 
-        if (track.coverUrl != null && (track.coverUrl.startsWith("http://") || track.coverUrl.startsWith("https://"))) {
+        if (hasRemote) {
             EXECUTOR.execute(new Runnable() {
                 @Override
                 public void run() {

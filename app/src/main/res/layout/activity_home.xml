@@ -224,6 +224,29 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
+            <!-- Trending Full-Length Tracks via Audius Open API -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="Trending Online · Audius (Full Track)"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="22dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/homeAudiusShelf"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
             <!-- Koleksi Video Musik -->
             <TextView
                 android:layout_width="wrap_content"

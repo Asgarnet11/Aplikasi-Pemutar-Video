@@ -25,6 +25,7 @@ import android.os.PowerManager;
 import android.view.SurfaceHolder;
 
 import com.an.music.R;
+import com.an.music.data.AudiusClient;
 import com.an.music.data.MusicDbHelper;
 import com.an.music.model.PlaybackState;
 import com.an.music.model.Track;
@@ -33,6 +34,8 @@ import com.an.music.ui.NowPlayingActivity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PlaybackService extends Service {
     public static final String ACTION_PREV = "com.an.music.ACTION_PREV";
@@ -48,6 +51,8 @@ public class PlaybackService extends Service {
     private final CopyOnWriteArrayList<PlaybackListener> listeners = new CopyOnWriteArrayList<>();
     private final QueueManager queueManager = new QueueManager();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService streamExecutor = Executors.newSingleThreadExecutor();
+    private int loadGeneration = 0;
 
     private MediaPlayer mediaPlayer;
     private MediaSession mediaSession;
@@ -451,7 +456,8 @@ public class PlaybackService extends Service {
         if (t == null) return;
 
         ensurePlayer();
-        String uriStr = (isVideoMode && t.hasVideo()) ? t.videoUri : t.audioUri;
+        final String uriStr = (isVideoMode && t.hasVideo()) ? t.videoUri : t.audioUri;
+        final int gen = ++loadGeneration;
         activeLoadedUri = uriStr;
         playWhenPrepared = autoPlay;
         pendingSeekMs = Math.max(0, seekMs);
@@ -464,6 +470,42 @@ public class PlaybackService extends Service {
 
         notifyState();
 
+        if (AudiusClient.isAudiusStreamUrl(uriStr)) {
+            streamExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        final String resolved = AudiusClient.resolveStreamUrl(uriStr);
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (gen != loadGeneration) return;
+                                prepareDataSource(t, resolved);
+                            }
+                        });
+                    } catch (final Exception e) {
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (gen != loadGeneration) return;
+                                isBuffering = false;
+                                isPrepared = false;
+                                notifyError(getString(R.string.error_stream));
+                                notifyState();
+                            }
+                        });
+                    }
+                }
+            });
+            updateMediaSessionAndNotification();
+            return;
+        }
+
+        prepareDataSource(t, uriStr);
+        updateMediaSessionAndNotification();
+    }
+
+    private void prepareDataSource(Track t, String dataSourceUri) {
         try {
             mediaPlayer.reset();
             mediaPlayer.setDisplay(null);
@@ -476,7 +518,7 @@ public class PlaybackService extends Service {
                 mediaPlayer.setAudioStreamType(AudioManager.STREAM_MUSIC);
             }
             mediaPlayer.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
-            mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(uriStr));
+            mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(dataSourceUri));
             if (isVideoMode && activeSurfaceHolder != null && activeSurfaceHolder.getSurface() != null && activeSurfaceHolder.getSurface().isValid()) {
                 mediaPlayer.setDisplay(activeSurfaceHolder);
             }
@@ -488,7 +530,6 @@ public class PlaybackService extends Service {
             notifyError(getString(R.string.error_stream));
             notifyState();
         }
-        updateMediaSessionAndNotification();
     }
 
     private void ensurePlayer() {
@@ -709,5 +750,6 @@ public class PlaybackService extends Service {
             audioManager.abandonAudioFocusRequest(audioFocusRequest);
         }
         super.onDestroy();
+        streamExecutor.shutdownNow();
     }
 }

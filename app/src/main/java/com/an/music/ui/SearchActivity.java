@@ -5,6 +5,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -16,16 +18,20 @@ import android.widget.TextView;
 
 import com.an.music.R;
 import com.an.music.adapter.TrackAdapter;
+import com.an.music.data.AudiusClient;
 import com.an.music.data.MusicDbHelper;
 import com.an.music.model.PlaybackState;
 import com.an.music.model.Playlist;
 import com.an.music.model.Track;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class SearchActivity extends BaseNavActivity {
+    private static final String FILTER_AUDIUS = "AUDIUS";
     private static final String[][] CHIPS = {
             {"Semua", MusicDbHelper.FILTER_ALL},
+            {"Audius Full", FILTER_AUDIUS},
             {"Ada Video", MusicDbHelper.FILTER_VIDEO},
             {"Audio", MusicDbHelper.FILTER_AUDIO},
             {"Stream", MusicDbHelper.FILTER_STREAM},
@@ -43,6 +49,71 @@ public class SearchActivity extends BaseNavActivity {
     private MusicDbHelper db;
     private TrackAdapter adapter;
     private String activeFilter = MusicDbHelper.FILTER_ALL;
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private int searchToken = 0;
+
+    private final Runnable onlineSearchRunnable = new Runnable() {
+        @Override
+        public void run() {
+            final String q = searchInput.getText().toString().trim();
+            final int token = searchToken;
+            if (q.isEmpty()) {
+                if (FILTER_AUDIUS.equals(activeFilter)) {
+                    emptyText.setText("Memuat lagu full-length dari Audius...");
+                    emptyText.setVisibility(View.VISIBLE);
+                    resultsList.setVisibility(View.GONE);
+                    AudiusClient.getTrendingAsync(15, new AudiusClient.TracksCallback() {
+                        @Override
+                        public void onSuccess(List<Track> tracks) {
+                            if (token != searchToken) return;
+                            showResults(tracks, "Belum ada hasil dari Audius.");
+                        }
+                        @Override
+                        public void onError(String message) {
+                            if (token != searchToken) return;
+                            showResults(new ArrayList<Track>(), "Tidak terhubung ke Audius.");
+                        }
+                    });
+                }
+                return;
+            }
+
+            final boolean includeAudius = FILTER_AUDIUS.equals(activeFilter)
+                    || MusicDbHelper.FILTER_ALL.equals(activeFilter)
+                    || MusicDbHelper.FILTER_AUDIO.equals(activeFilter)
+                    || MusicDbHelper.FILTER_STREAM.equals(activeFilter);
+            if (!includeAudius) return;
+
+            final List<Track> local = FILTER_AUDIUS.equals(activeFilter)
+                    ? new ArrayList<Track>()
+                    : db.searchTracks(q, activeFilter);
+
+            AudiusClient.searchTracksAsync(q, 12, new AudiusClient.TracksCallback() {
+                @Override
+                public void onSuccess(List<Track> remote) {
+                    if (token != searchToken) return;
+                    List<Track> merged = new ArrayList<>(local);
+                    for (Track rt : remote) {
+                        boolean dup = false;
+                        for (Track lt : merged) {
+                            if (rt.audioUri.equals(lt.audioUri)) {
+                                dup = true;
+                                break;
+                            }
+                        }
+                        if (!dup) merged.add(rt);
+                    }
+                    showResults(merged, "Tidak ada lagu atau video yang cocok.");
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (token != searchToken) return;
+                    showResults(local, "Tidak ada hasil lokal (Audius offline).");
+                }
+            });
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,7 +135,13 @@ public class SearchActivity extends BaseNavActivity {
             @Override
             public void onTrackClick(Track track, int position) {
                 if (playbackService != null) {
-                    playbackService.playQueue(adapter.getItems(), position, "Hasil Pencarian", false);
+                    // Simpan track online Audius ke SQLite agar Like / History / Playlist tetap jalan
+                    List<Track> items = adapter.getItems();
+                    for (Track t : items) {
+                        if (t.id <= 0) db.insertTrack(t);
+                    }
+                    String ctx = FILTER_AUDIUS.equals(activeFilter) ? "Audius Full Track" : "Hasil Pencarian";
+                    playbackService.playQueue(items, position, ctx, false);
                     startActivity(new Intent(SearchActivity.this, NowPlayingActivity.class));
                     overridePendingTransition(R.anim.slide_in_up, 0);
                 }
@@ -72,6 +149,7 @@ public class SearchActivity extends BaseNavActivity {
 
             @Override
             public void onTrackMenuClick(Track track, int position) {
+                if (track.id <= 0) db.insertTrack(track);
                 Dialogs.showTrackMenu(SearchActivity.this, track, playbackService, null, new Dialogs.SimpleCallback() {
                     @Override
                     public void onDone() { runSearch(); }
@@ -146,12 +224,12 @@ public class SearchActivity extends BaseNavActivity {
     private void buildCategories() {
         categoryGrid.removeAllViews();
         final String[][] cats = {
-                {"Video Klip", "Mode visual HD", "#4A2736", "#23151D", MusicDbHelper.FILTER_VIDEO},
-                {"Fokus", "Lo-Fi & Instrumental", "#3D264A", "#1C1324", MusicDbHelper.FILTER_AUDIO},
-                {"Stream Online", "Kurasi bebas royalti", "#5A2F26", "#261513", MusicDbHelper.FILTER_STREAM},
+                {"Audius Full", "Gratis, lagu penuh online", "#5C2235", "#291019", FILTER_AUDIUS},
+                {"Fokus", "Lo-Fi & Instrumental", "#3D264A", "#1C1324", "QUERY:lofi"},
+                {"Indie Rock", "Cari di Audius & Lokal", "#5A2F26", "#261513", "QUERY:indie rock"},
                 {"File HP", "MP3 & MP4 lokal", "#2E2833", "#18131A", MusicDbHelper.FILTER_OFFLINE},
-                {"Malam Tenang", "Ambient & Akustik", "#262B47", "#141624", "QUERY:Malam"},
-                {"Favorit", "Lagu yang disukai", "#5C2235", "#291019", "LIKED"}
+                {"Video Klip", "Mode Switch to Video", "#262B47", "#141624", MusicDbHelper.FILTER_VIDEO},
+                {"Favorit", "Lagu yang disukai", "#4A2736", "#23151D", "LIKED"}
         };
 
         for (int i = 0; i < cats.length; i += 2) {
@@ -176,7 +254,7 @@ public class SearchActivity extends BaseNavActivity {
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{Color.parseColor(cat[2]), Color.parseColor(cat[3])});
-        bg.setCornerRadius(dp(10));
+        bg.setCornerRadius(dp(12));
         card.setBackground(bg);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(98), 1f);
@@ -186,14 +264,14 @@ public class SearchActivity extends BaseNavActivity {
 
         TextView t = new TextView(this);
         t.setText(cat[0]);
-        t.setTextColor(Color.WHITE);
+        t.setTextColor(Color.parseColor("#FBF3EF"));
         t.setTextSize(15);
         t.setTypeface(null, Typeface.BOLD);
         card.addView(t);
 
         TextView s = new TextView(this);
         s.setText(cat[1]);
-        s.setTextColor(0xDDFFFFFF);
+        s.setTextColor(0xDDFBF3EF);
         s.setTextSize(11);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -212,6 +290,8 @@ public class SearchActivity extends BaseNavActivity {
                         startActivity(i);
                     }
                 } else if (action.startsWith("QUERY:")) {
+                    activeFilter = FILTER_AUDIUS;
+                    buildChips();
                     searchInput.setText(action.substring(6));
                 } else {
                     activeFilter = action;
@@ -224,22 +304,48 @@ public class SearchActivity extends BaseNavActivity {
     }
 
     private void runSearch() {
+        searchHandler.removeCallbacks(onlineSearchRunnable);
+        searchToken++;
         String q = searchInput.getText().toString().trim();
+
         if (q.isEmpty() && MusicDbHelper.FILTER_ALL.equals(activeFilter)) {
             browseScroll.setVisibility(View.VISIBLE);
             resultsList.setVisibility(View.GONE);
             emptyText.setVisibility(View.GONE);
             return;
         }
-        List<Track> found = db.searchTracks(q, activeFilter);
-        adapter.setItems(found);
+
         browseScroll.setVisibility(View.GONE);
-        if (found.isEmpty()) {
+        if (FILTER_AUDIUS.equals(activeFilter)) {
+            searchHandler.postDelayed(onlineSearchRunnable, q.isEmpty() ? 0 : 320);
+            return;
+        }
+
+        List<Track> found = db.searchTracks(q, activeFilter);
+        showResults(found, q.isEmpty() ? "Tidak ada lagu atau video yang cocok." : "Mencari di lokal & Audius...");
+
+        if (!q.isEmpty() && (MusicDbHelper.FILTER_ALL.equals(activeFilter)
+                || MusicDbHelper.FILTER_AUDIO.equals(activeFilter)
+                || MusicDbHelper.FILTER_STREAM.equals(activeFilter))) {
+            searchHandler.postDelayed(onlineSearchRunnable, 350);
+        }
+    }
+
+    private void showResults(List<Track> tracks, String emptyMsg) {
+        adapter.setItems(tracks);
+        if (tracks == null || tracks.isEmpty()) {
             resultsList.setVisibility(View.GONE);
+            emptyText.setText(emptyMsg);
             emptyText.setVisibility(View.VISIBLE);
         } else {
             resultsList.setVisibility(View.VISIBLE);
             emptyText.setVisibility(View.GONE);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        searchHandler.removeCallbacks(onlineSearchRunnable);
+        super.onDestroy();
     }
 }

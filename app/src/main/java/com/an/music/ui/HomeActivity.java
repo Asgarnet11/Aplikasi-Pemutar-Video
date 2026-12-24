@@ -16,6 +16,7 @@ import android.widget.TextView;
 
 import com.an.music.R;
 import com.an.music.data.ArtworkLoader;
+import com.an.music.data.AudiusClient;
 import com.an.music.data.MusicDbHelper;
 import com.an.music.model.PlaybackState;
 import com.an.music.model.Playlist;
@@ -29,8 +30,10 @@ import java.util.List;
 public class HomeActivity extends BaseNavActivity {
     private LinearLayout quickPickContainer;
     private LinearLayout recentShelf;
+    private LinearLayout audiusShelf;
     private LinearLayout videoShelf;
     private LinearLayout streamList;
+    private boolean audiusLoaded = false;
     private TextView greetingView;
     private MusicDbHelper db;
     private long activeTrackId = -1;
@@ -82,6 +85,7 @@ public class HomeActivity extends BaseNavActivity {
         greetingView = findViewById(R.id.homeGreeting);
         quickPickContainer = findViewById(R.id.homeQuickPickContainer);
         recentShelf = findViewById(R.id.homeRecentShelf);
+        audiusShelf = findViewById(R.id.homeAudiusShelf);
         videoShelf = findViewById(R.id.homeVideoShelf);
         streamList = findViewById(R.id.homeStreamList);
 
@@ -129,8 +133,102 @@ public class HomeActivity extends BaseNavActivity {
     private void loadContent() {
         buildQuickPicks();
         buildRecentShelf();
+        if (!audiusLoaded) loadAudiusTrending();
         buildVideoShelf();
         loadStreamSection();
+    }
+
+    private void loadAudiusTrending() {
+        if (audiusShelf == null) return;
+        audiusShelf.removeAllViews();
+        TextView loading = new TextView(this);
+        loading.setText("Memuat lagu full-length dari Audius...");
+        loading.setTextColor(Color.parseColor("#BFA8AE"));
+        loading.setTextSize(12);
+        loading.setPadding(dp(12), dp(14), dp(12), dp(14));
+        loading.setBackgroundResource(R.drawable.bg_card);
+        audiusShelf.addView(loading);
+
+        AudiusClient.getTrendingAsync(10, new AudiusClient.TracksCallback() {
+            @Override
+            public void onSuccess(final List<Track> tracks) {
+                audiusLoaded = true;
+                audiusShelf.removeAllViews();
+                if (tracks == null || tracks.isEmpty()) {
+                    TextView empty = new TextView(HomeActivity.this);
+                    empty.setText("Tidak ada lagu trending tersedia.");
+                    empty.setTextColor(Color.parseColor("#BFA8AE"));
+                    empty.setTextSize(12);
+                    empty.setPadding(dp(12), dp(14), dp(12), dp(14));
+                    empty.setBackgroundResource(R.drawable.bg_card);
+                    audiusShelf.addView(empty);
+                    return;
+                }
+                for (int i = 0; i < tracks.size(); i++) {
+                    final Track t = tracks.get(i);
+                    final int idx = i;
+                    LinearLayout card = new LinearLayout(HomeActivity.this);
+                    card.setOrientation(LinearLayout.VERTICAL);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(136), LinearLayout.LayoutParams.WRAP_CONTENT);
+                    lp.rightMargin = dp(12);
+                    card.setLayoutParams(lp);
+
+                    ImageView cover = new ImageView(HomeActivity.this);
+                    cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    cover.setBackgroundResource(R.drawable.bg_card);
+                    cover.setClipToOutline(true);
+                    ArtworkLoader.loadTrackCover(cover, t, 280);
+                    card.addView(cover, new LinearLayout.LayoutParams(dp(136), dp(136)));
+
+                    TextView title = new TextView(HomeActivity.this);
+                    title.setText(t.title);
+                    title.setTextColor(Color.parseColor("#FBF3EF"));
+                    title.setTextSize(13);
+                    title.setTypeface(null, Typeface.BOLD);
+                    title.setSingleLine(true);
+                    title.setEllipsize(TextUtils.TruncateAt.END);
+                    LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                    tlp.topMargin = dp(6);
+                    card.addView(title, tlp);
+
+                    TextView sub = new TextView(HomeActivity.this);
+                    sub.setText(t.artist + " · " + TimeUtils.format(t.durationMs));
+                    sub.setTextColor(Color.parseColor("#BFA8AE"));
+                    sub.setTextSize(11);
+                    sub.setSingleLine(true);
+                    sub.setEllipsize(TextUtils.TruncateAt.END);
+                    card.addView(sub);
+
+                    card.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            // Simpan track online yang dipilih ke SQLite agar Like/Queue/History berfungsi
+                            for (Track item : tracks) {
+                                if (item.id <= 0) db.insertTrack(item);
+                            }
+                            if (playbackService != null) {
+                                playbackService.playQueue(tracks, idx, "Audius Trending", false);
+                                openNowPlaying();
+                            }
+                        }
+                    });
+                    audiusShelf.addView(card);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                audiusShelf.removeAllViews();
+                TextView err = new TextView(HomeActivity.this);
+                err.setText("Offline — sambungkan internet untuk streaming Audius.");
+                err.setTextColor(Color.parseColor("#BFA8AE"));
+                err.setTextSize(12);
+                err.setPadding(dp(12), dp(14), dp(12), dp(14));
+                err.setBackgroundResource(R.drawable.bg_card);
+                audiusShelf.addView(err);
+            }
+        });
     }
 
     private void buildQuickPicks() {
